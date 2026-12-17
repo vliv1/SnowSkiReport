@@ -15,7 +15,7 @@ export type Reports = {
   trailTime?:number
 }
 export type TripSettings = {
-  day:WeekendDay; buffer:number; maxMinutes:number; prefs:Preferences
+  date?:string; day:WeekendDay; buffer:number; maxMinutes:number; prefs:Preferences
 }
 export type TripOption = {
   slot:SkiWindow; start:number; zone:string; snow:number|null; score:number
@@ -119,7 +119,7 @@ export function planMountain(resort:Resort, forecast:WeekendForecast|undefined, 
   if (!forecast) return {...row,reason:'Forecast unavailable'}
   const {zone,hourly,times}=forecast
   const {prefs,day,buffer}=settings
-  const dates=weekendDates(now,zone)
+  const dates=settings.date?[settings.date]:weekendDates(now,zone)
   const candidates=skiCandidates(hourly,dates[0]+'T00:00',prefs.ideal,prefs.windLimit)
   let pick:TripOption|undefined
   let reason='No qualifying window'

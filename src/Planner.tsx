@@ -1,8 +1,9 @@
 import {useResorts} from './ActiveResorts'
 import {Suspense, useState, type ReactNode} from 'react'
-import {CalendarDays, Radar, ArrowUpRight} from 'lucide-react'
+import type {Watch} from './tripTools'
+import {CalendarDays, Radar, ArrowUpRight, Users, BellRing} from 'lucide-react'
 import {miles, type Resort} from './resorts'
-import {legend, useForecasts, WeekendPlanner} from './features'
+import {legend, useForecasts, WeekendPlanner, TripHub} from './features'
 import {defaults, evaluate, type Preferences} from './scoring'
 
 const controls = [
@@ -25,13 +26,20 @@ export function loadPrefs(){
 
 type Props={point?:GeolocationCoordinates; nearby:()=>void; open:(r:Resort)=>void; saved:string[]}
 export type WeekendProps = Props & {
-  prefs:Preferences; preferenceFields:ReactNode; onlySaved:boolean; limit:(saved:boolean)=>void
+  watch:(trip:Watch)=>void; prefs:Preferences; preferenceFields:ReactNode; onlySaved:boolean; limit:(saved:boolean)=>void
 }
 
 export function Planner({point,nearby,open,saved}:Props){
   const resorts=useResorts()
   const demo=legend.includes('Sample')
-  const [weekend,setWeekend]=useState(!demo)
+  const [view,setView]=useState<'weekend'|'radar'|'watch'|'group'>(demo?'radar':location.hash.startsWith('#trip=')?'group':'weekend')
+  const weekend=view==='weekend'
+  const [initial,setInitial]=useState<Watch>()
+  function watch(trip:Watch){
+    setInitial(trip)
+    setView('watch')
+    window.scrollTo({top:0})
+  }
   const forecasts=useForecasts()
   const [prefs,set]=useState(loadPrefs)
   const [temporary,warn]=useState(false)
@@ -63,12 +71,16 @@ export function Planner({point,nearby,open,saved}:Props){
   </>
   return <section className="planner">
     {!demo && <div className="flex flex-wrap items-center gap-3 mb-5" role="group" aria-label="Trip planner view">
-      <button className="location" aria-pressed={weekend} onClick={()=>setWeekend(true)}><CalendarDays/>Weekend picks</button>
-      <button className="location" aria-pressed={!weekend} onClick={()=>setWeekend(false)}><Radar/>Powder Radar</button>
+      <button className="location" aria-pressed={weekend} onClick={()=>setView('weekend')}><CalendarDays/>Weekend picks</button>
+      <button className="location" aria-pressed={view==='watch'} onClick={()=>{setInitial(undefined);setView('watch')}}><BellRing/>Trip Watch</button>
+      <button className="location" aria-pressed={view==='group'} onClick={()=>setView('group')}><Users/>Group trips</button>
+      <button className="location" aria-pressed={view==='radar'} onClick={()=>setView('radar')}><Radar/>Powder Radar</button>
     </div>}
     {temporary&&<small>Preferences last until you reload.</small>}
-    {weekend ? <Suspense fallback={<p role="status">Loading weekend planner…</p>}>
-      <WeekendPlanner {...{point,nearby,open,saved,prefs,preferenceFields,onlySaved,limit}}/>
+    {view==='watch'||view==='group'?<Suspense fallback={<p>Loading trip…</p>}>
+      <TripHub mode={view} {...{initial,watch,open,nearby,point,prefs}}/>
+    </Suspense>:weekend ? <Suspense fallback={<p role="status">Loading weekend planner…</p>}>
+      <WeekendPlanner {...{watch,point,nearby,open,saved,prefs,preferenceFields,onlySaved,limit}}/>
     </Suspense> : <>
     <div className="panorama">
       <div className="tag flex items-center gap-2"><Radar size={18}/> Trip planner</div>

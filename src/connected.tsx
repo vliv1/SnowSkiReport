@@ -151,6 +151,7 @@ export function Geographic(props:MapProps){
 }
 import {useReport, useSnow, type SnowData} from './useReports'
 export {useReport}
+export const TripHub=lazy(()=>import('./TripHub'))
 export const WeekendPlanner = lazy(()=>import('./WeekendPlanner'))
 
 const snowTime = new Intl.DateTimeFormat('en-US', {

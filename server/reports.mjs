@@ -1,3 +1,4 @@
+import {handleTrips} from './trips.mjs'
 import {handleDirectory} from './directory.mjs'
 import {storms} from './storms.mjs'
 import {handlePush} from './push.mjs'
@@ -33,6 +34,7 @@ function history(key) {
 }
 
 export async function reports(req, res, next) {
+  if (req.url?.startsWith('/api/trips')) return handleTrips(req,res)
   if (req.url?.split('?')[0] === '/api/resorts') return handleDirectory(req,res)
   if (req.url === '/api/push') return handlePush(req,res)
   if (req.url === '/api/storms') {

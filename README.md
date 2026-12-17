@@ -156,3 +156,11 @@ Auto uses the current modeled rain, showers and snowfall with weather code fallb
 Auto lighting follows the latest model time in the resort's time zone. Sunrise and sunset use a 35-minute window on each side. Missing solar timestamps fall back to is_day. Cloud cover controls opacity, wind affects drift and WMO codes 45 and 48 trigger fog. Particle density uses three illustrative intensity bands from current precipitation amounts or weather codes. Lights are decorative and do not indicate night skiing availability.
 
 In any profile, select Night snowstorm to preview or mix lighting and weather individually. Reset to auto restores both. Previews never modify alerts, forecasts or rankings. Reduced motion disables movement.
+
+## Phase 18 · Trip Watch and group trips
+
+In **Trip planner → Trip Watch**, save a resort and ski date or watch a Weekend pick. The selected trip checks Open-Meteo every 15 minutes while open, starting seven days ahead. Up to 48 qualifying score checks per trip are saved in this browser. A current closure suppresses ski recommendations while keeping available daytime forecasts visible. Surface conditions are estimates. Starting locations are excluded from saved watches.
+
+In **Group trips**, name the trip, choose up to ten mountains and add up to fourteen dates in the next year. Save additional resorts in Discover first. Share the invite from the deployed site so the URL works on other devices. Anyone with the code can see the trip, names and votes. Each ballot supports every combination of its checked mountains and dates. Ties appear together. Results refresh every ten seconds while open.
+
+The Node service uses the existing server-side DATABASE_URL. Run npm run db:setup for a fresh database. POST /api/trips creates a poll. GET and PUT /api/trips/{code} read and update it. The browser keeps an edit token per poll and the server stores its hash. Clearing browser storage removes editing access. Names are unverified and another browser can cast a separate vote. Polls accept up to 100 ballots, expire at 00:00 UTC two calendar days after the final date, and are purged on the next successful poll creation. Local history may remain until site storage is cleared. The offline demo omits both features.

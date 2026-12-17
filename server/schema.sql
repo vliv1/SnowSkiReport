@@ -71,3 +71,13 @@ CREATE TABLE IF NOT EXISTS storm_feed_cache (
   checked_at timestamptz NOT NULL,
   feed jsonb NOT NULL CHECK (jsonb_typeof(feed)='object')
 );
+
+-- A trip code grants access to a poll. Private ballot keys stay on the device.
+CREATE TABLE IF NOT EXISTS trip_polls (
+  code text PRIMARY KEY,
+  title text NOT NULL,
+  mountains jsonb NOT NULL,
+  days jsonb NOT NULL,
+  ballots jsonb NOT NULL DEFAULT '{}',
+  expires_at timestamptz NOT NULL
+);

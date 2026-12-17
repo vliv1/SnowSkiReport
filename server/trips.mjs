@@ -1,0 +1,98 @@
+import {randomBytes,createHash} from 'node:crypto'
+import {neon} from '@neondatabase/serverless'
+import {directorySnapshot} from './directory.mjs'
+
+const limits=new Map()
+function allowed(req,write) {
+  const key=(req.socket.remoteAddress||'local')+write
+  const now=Date.now()
+  for(const [k,v] of limits) if(v.until<=now) limits.delete(k)
+  if(!limits.has(key)) limits.set(key,{until:now+60000,count:0})
+  return ++limits.get(key).count <= (write?60:600)
+}
+function check(ok) {
+  if(!ok) throw new TypeError('Invalid poll input')
+}
+function label(value,max) {
+  check(typeof value==='string' && value.trim() && value.length<=max && !/[\x00-\x1f]/.test(value))
+  return value.trim()
+}
+function choices(values,limit,valid) {
+  check(Array.isArray(values) && values.length && values.length<=limit && values.every(valid))
+  return [...new Set(values)]
+}
+export async function parseTrip(body,now=Date.now()) {
+  const title=label(body?.title,72)
+  const days=choices(body.days,14,d=>{
+    if(typeof d!=='string'||!/^\d{4}-\d\d-\d\d$/.test(d)) return false
+    const at=Date.parse(d)
+    return at>now-2*86400000 && at<=now+366*86400000 && new Date(at).toISOString().startsWith(d)
+  }).sort()
+  const {rows}=await directorySnapshot()
+  const mountains=choices(body.mountains,10,id=>typeof id==='string').map(id=>{
+    const area=rows.find(r=>r.id===id)
+    check(area)
+    const {name,region,lat,lon,priority}=area
+    return {id,name,region,lat,lon,featured:priority!==null,elevation:area.elevation}
+  })
+  return {title,mountains,days,expires:new Date(Date.parse(days.at(-1))+2*86400000).toISOString()}
+}
+export function parseVote(body,poll) {
+  check(typeof body?.token==='string' && /^[a-f0-9]{64}$/.test(body.token))
+  const key=createHash('sha256').update(body.token).digest('hex')
+  const vote={name:label(body.name,32),
+    mountains:choices(body.mountains,10,id=>poll.mountains.some(m=>m.id===id)),
+    days:choices(body.days,14,d=>poll.days.includes(d))}
+  return {key,vote}
+}
+export function publicTrip({code,title,mountains,days,ballots}) {
+  return {code,title,mountains,days,votes:Object.values(ballots)}
+}
+export async function handleTrips(req,res) {
+  const reply=(status,data)=>res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(data))
+  const match=req.url.match(/^\/api\/trips(?:\/([A-F0-9]{12}))?$/)
+  if(!match) return reply(404,null)
+  const code=match[1], method=req.method
+  if(!(code?['GET','PUT']:['POST']).includes(method)) return reply(405,null)
+  if(!allowed(req,method!=='GET')) return reply(429,null)
+  let body
+  if(method!=='GET'){
+    if(req.headers['sec-fetch-site']==='cross-site'||req.headers['content-type']?.split(';')[0]!=='application/json') return reply(403,null)
+    try{
+      const parts=[]
+      let bytes=0
+      for await(const part of req){
+        bytes+=part.length
+        if(bytes>4096) return reply(413,null)
+        parts.push(part)
+      }
+      body=JSON.parse(Buffer.concat(parts).toString())
+    }catch{return reply(400,null)}
+  }
+  if(!process.env.DATABASE_URL) return reply(503,null)
+  try{
+    const sql=neon(process.env.DATABASE_URL,{fetchOptions:{signal:AbortSignal.timeout(12000)}})
+    if(!code){
+      const trip=await parseTrip(body)
+      const id=randomBytes(6).toString('hex').toUpperCase()
+      const [,rows]=await sql.transaction([
+        sql`DELETE FROM trip_polls WHERE expires_at<=now()`,
+        sql`INSERT INTO trip_polls(code,title,mountains,days,expires_at)
+           VALUES(${id},${trip.title},${JSON.stringify(trip.mountains)}::jsonb,${JSON.stringify(trip.days)}::jsonb,${trip.expires}) RETURNING *`
+      ])
+      return reply(201,publicTrip(rows[0]))
+    }
+    const [poll]=await sql`SELECT * FROM trip_polls WHERE code=${code} AND expires_at>now()`
+    if(!poll) return reply(404,null)
+    if(method==='GET') return reply(200,publicTrip(poll))
+    const {key,vote}=parseVote(body,poll)
+    // Merge on the database row so simultaneous submissions cannot lose one another.
+    const [next]=await sql`UPDATE trip_polls SET ballots=ballots || ${JSON.stringify({[key]:vote})}::jsonb
+      WHERE code=${code} AND expires_at>now()
+      AND (ballots ? ${key} OR (SELECT count(*) FROM jsonb_object_keys(ballots))<100) RETURNING *`
+    return next ? reply(200,publicTrip(next)) : reply(409,null)
+  }catch(e){
+    if(e.message==='Invalid poll input') return reply(400,null)
+    return reply(503,null)
+  }
+}

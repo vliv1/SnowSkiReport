@@ -57,6 +57,7 @@ export function useStorms():{data?:StormFeed;dataUpdatedAt?:number;isPending:boo
   return {isPending:false,isError:false,isFetching:false,refetch:()=>{}}
 }
 
+export function TripHub(_props:import('./tripTools').HubProps){return null}
 export function WeekendPlanner(_props:import('./Planner').WeekendProps){return null}
 
 import type {DirectoryState, SearchProps} from './directory'

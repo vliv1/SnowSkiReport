@@ -52,7 +52,8 @@ function TripSchedule({plan,origin,buffer}:{plan:MountainPlan;origin:Origin;buff
   </section>
 }
 
-function WeekendHero({plan,top,open,origin,buffer,pending}:{
+export function WeekendHero({plan,top,open,origin,buffer,pending,onWatch}:{
+  onWatch?:()=>void
   plan:MountainPlan;top:boolean;open:WeekendProps['open'];origin?:Origin;buffer:number;pending:boolean
 }) {
   const {resort,pick,base,trails,baseTime,trailTime}=plan
@@ -76,6 +77,7 @@ function WeekendHero({plan,top,open,origin,buffer,pending}:{
         <div><dt>Trails open</dt><dd>{terrain(trails)}</dd><small>{trailTime ? 'Reported '+dateLabel(trailTime,zone) : 'Unconfirmed'}</small></div>
       </dl>
       <div className="trip-actions">
+        {onWatch && <button className="location" onClick={onWatch}>Watch this trip</button>}
         <button className="primary" onClick={()=>open(resort)}>Explore mountain <ArrowUpRight/></button>
         {pilots[resort.name] ? <a href={pilots[resort.name].report} target="_blank" rel="noreferrer">Check resort operations ↗</a> : <small>Confirm opening hours and parking with the resort.</small>}
       </div>
@@ -160,7 +162,7 @@ function Rankings({rows,selected,pick,driving}:{
   </section>
 }
 
-export default function WeekendPlanner({point,nearby,open,saved,prefs,preferenceFields,onlySaved,limit}:WeekendProps) {
+export default function WeekendPlanner({watch,point,nearby,open,saved,prefs,preferenceFields,onlySaved,limit}:WeekendProps) {
   const resorts=useResorts()
   const destinations=resorts.map(r=>[r.name,r.lat,r.lon])
   const [day,chooseDay]=useState<WeekendDay>('Both days')
@@ -232,7 +234,7 @@ export default function WeekendPlanner({point,nearby,open,saved,prefs,preference
       : weather.isError ? <p className="trip-empty" role="status">Hourly forecasts unavailable. <button onClick={()=>weather.refetch()}>Retry forecast</button></p>
       : routeFailure ? <p className="trip-empty" role="status">Drive times unavailable. <button onClick={()=>drives.refetch()}>Retry routes</button> or clear the origin to compare conditions.</p>
       : !rows.length ? <p className="trip-empty">Save a mountain in Discover or turn off My Mountains only.</p>
-      : plan ? <WeekendHero {...{plan,open,origin,buffer,pending}} top={plan===rows[0]}/>
+      : plan ? <WeekendHero onWatch={()=>watch({resort:plan.resort,date:plan.pick!.slot.date,origin,buffer,maxMinutes})} {...{plan,open,origin,buffer,pending}} top={plan===rows[0]}/>
       : <p className="trip-empty">No qualifying trip. Try both days{origin?', a longer drive limit or a different starting point':''}.</p>}
     </div>
     {!loading && !weather.isError && !routeFailure && !!rows.length && <>

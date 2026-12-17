@@ -102,7 +102,18 @@ function Home({directory,setAdditions}:{directory:DirectoryState;setAdditions:(n
   const saved=useMemo(()=>[...originals,...additions.map(r=>r.name)],[originals,additions])
   const field=useRef<HTMLInputElement>(null)
   const initialPulse = new URLSearchParams(location.search).get('pulse')
-  const [page, navigate] = useState<'discover'|'planner'|'pulse'>(initialPulse!==null?'pulse':'discover')
+  const [page, navigate] = useState<'discover'|'planner'|'pulse'>(!demo && location.hash.startsWith('#trip=')?'planner':initialPulse!==null?'pulse':'discover')
+  const [inviteVersion,reopen]=useState(0)
+  useEffect(()=>{
+    function onInvite(){
+      if(!demo&&location.hash.startsWith('#trip=')){
+        navigate('planner')
+        reopen(v=>v+1)
+      }
+    }
+    window.addEventListener('hashchange',onInvite)
+    return ()=>window.removeEventListener('hashchange',onInvite)
+  },[])
   const pulse = usePulse(saved)
   const [mine, filter] = useState(false)
   const [query, search] = useState('')
@@ -176,7 +187,7 @@ function Home({directory,setAdditions}:{directory:DirectoryState;setAdditions:(n
     <main className="wrap">
       <p role="status">{notice}</p>
       {page==='pulse'?<Pulse store={pulse} saved={saved} open={show} initial={initialPulse}
-        add={name=>{const r=resorts.find(item=>item.name===name); if (r && !saved.includes(name)) toggle(r)}}/> : page==='planner' ? <Planner point={point} nearby={nearby} open={show} saved={saved}/> : <>
+        add={name=>{const r=resorts.find(item=>item.name===name); if (r && !saved.includes(name)) toggle(r)}}/> : page==='planner' ? <Planner key={inviteVersion} point={point} nearby={nearby} open={show} saved={saved}/> : <>
       {!demo && <div className="directory-bar">
         <div className="directory-label">
           {mine?<Bookmark/>:<Globe2/>}

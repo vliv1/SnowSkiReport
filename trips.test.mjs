@@ -1,0 +1,48 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {parseTrip,parseVote,publicTrip} from './server/trips.mjs'
+import {combinations} from './src/tripTools.ts'
+
+const now=Date.parse('2026-12-17')
+const days=['2026-12-22','2026-12-23']
+const trip={title:'Test',days,mountains:['wisp','wt']}
+const ballot={name:'Sam',mountains:['wt'],days,token:'a'.repeat(64)}
+
+test('only known mountains and real dates within a year can be invited',async()=>{
+  for(const changes of [{days:[]},{days:['2027-02-29']},{days:['2028-01-01']},{mountains:['bogus']},{title:' '}])
+    await assert.rejects(parseTrip({...trip,...changes},now),/Invalid poll input/)
+  const poll=await parseTrip({...trip,days:[days[1],...days]},now)
+  assert.deepEqual(poll.days,days)
+  assert.equal(poll.expires,'2026-12-25T00:00:00.000Z')
+})
+
+test('votes require an edit token and at least one valid option on each axis',async()=>{
+  const poll=await parseTrip(trip,now)
+  for(const changes of [{name:''},{token:'abc'},{days:[]},{mountains:[]},{mountains:['va']},{days:['2026-12-24']}])
+    assert.throws(()=>parseVote({...ballot,...changes},poll))
+})
+
+test('duplicate names remain separate, edits replace, public response hides keys and tokens',async()=>{
+  const poll=await parseTrip(trip,now)
+  const votes=[ballot,{...ballot,token:'b'.repeat(64)},{...ballot,days:[days[1]]}].map(v=>parseVote(v,poll))
+  const ballots=Object.fromEntries(votes.map(({key,vote})=>[key,vote]))
+  const result=publicTrip({...poll,ballots})
+  assert.equal(result.votes.length,2)
+  assert.ok(!JSON.stringify(result).includes(votes[0].key))
+  assert.ok(!JSON.stringify(result).includes(ballot.token))
+  assert.deepEqual(combinations(result).map(c=>c.count),[2,1,0,0])
+})
+
+test('best pairs count joint availability and retain ties',async()=>{
+  const poll=await parseTrip(trip,now)
+  const pairs=combinations({...poll,votes:[{mountains:['wt'],days:[days[0]]},{mountains:['wisp'],days:[days[1]]}]})
+  assert.deepEqual(pairs.slice(0,2).map(x=>[x.area.id,x.date]),[['wt',days[0]],['wisp',days[1]]])
+})
+
+test('daytime summary uses only valid resort-local daylight hours on the selected day',async()=>{
+  const {daytime}=await import('./src/tripTools.ts')
+  const h={time:['2026-12-21T10:00','2026-12-22T02:00','2026-12-22T10:00','2026-12-22T11:00'],
+    temperature_2m:[0,4,24,36],wind_speed_10m:[30,35,7,2],snowfall:[5,5,2.54,null],is_day:[1,0,1,1]}
+  assert.deepEqual(daytime(h,days[0]),{hours:1,low:24,high:24,wind:7,snow:'1.0'})
+  assert.equal(daytime(h,days[1]),null)
+})

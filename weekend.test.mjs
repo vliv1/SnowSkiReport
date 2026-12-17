@@ -115,3 +115,10 @@ test('only a rounded device origin or valid city goes into a driving plan',()=>{
   assert.equal(link.searchParams.get('destination'),'39.56,-79.36')
   assert.equal(link.searchParams.get('travelmode'),'driving')
 })
+
+test('Trip Watch scores the selected weekday only and respects closures',()=>{
+  const opts={...settings,date:'2026-12-21'}
+  assert.equal(planMountain(resort,forecast(),{},opts,now).pick.slot.date,opts.date)
+  assert.equal(planMountain(resort,forecast(),{trails:{open:0}},opts,now).pick,undefined)
+  assert.equal(planMountain(resort,forecast(),{},{...opts,date:'2026-12-24'},now).pick,undefined)
+})
