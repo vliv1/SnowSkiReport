@@ -1,0 +1,13 @@
+{
+  "Wisp Resort":["wisp","https://www.wispresort.com/mountain-report-cams/"],
+  "Whitetail":["wt","https://www.skiwhitetail.com/the-mountain/mountain-conditions/lift-and-terrain-status.aspx"],
+  "Liberty Mountain":["lm","https://www.libertymountainresort.com/the-mountain/mountain-conditions/lift-and-terrain-status.aspx"],
+  "Seven Springs":["ss","https://www.7springs.com/the-mountain/mountain-conditions/lift-and-terrain-status.aspx"],
+  "Wintergreen Resort":["wg","https://www.wintergreenresort.com/mountain-report-cams/"],
+  "Timberline Mountain":["tm","https://timberlinemountain.com/snow-report/"],
+  "Whistler Blackcomb":["wb","https://www.whistlerblackcomb.com/the-mountain/mountain-conditions/terrain-and-lift-status.aspx"],
+  "Vail":["va","https://www.vail.com/the-mountain/mountain-conditions/terrain-and-lift-status.aspx"],
+  "Snowshoe":["snow","https://www.snowshoemtn.com/mountain-info/mountain-report"],
+  "Chamonix":["ch2","https://www.montblancnaturalresort.com/en/info-live"],
+  "Niseko United":["ni","https://www.niseko.ne.jp/en/map/"]
+}

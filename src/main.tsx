@@ -1,0 +1,163 @@
+import { useState, useRef, useEffect } from 'react'
+import { createRoot } from 'react-dom/client'
+import { MountainSnow, Radar, Bookmark, Compass, LocateFixed, ArrowUpRight, Search, MapPin, X, ChevronLeft, ChevronRight } from 'lucide-react'
+import { resorts, miles, type Resort } from './resorts'
+import { Provider, Stats, legend, Forecast, ResortMap, DiscoveryMap, PlanningWeather } from './features'
+import { Scenery, Credits, Sky, Caption, type Reading, type LightingMode } from './Scenery'
+import { evaluate } from './scoring'
+import { loadPrefs } from './Planner'
+import { Shortcuts, Trails, useStars } from './TrailExplorer'
+import { pilots } from './trails'
+import { Planner } from './Planner'
+import { Pulse, usePulse } from './MountainPulse'
+import './style.css'
+
+function Details({ r, close, stars, initial, reading, bookmark }: {
+  reading?:Reading; bookmark:React.ReactNode
+  r: Resort; close: () => void; stars: ReturnType<typeof useStars>; initial?: string
+}) {
+  const [lighting,setLighting]=useState<LightingMode>('Auto')
+  const [mode,setMode]=useState("Auto")
+  const [explore, setExplore] = useState(initial !== undefined)
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => ref.current?.showModal(), [])
+  return <dialog className="profile" ref={ref} onClose={close} aria-label={r.name}>
+    <div className="profile-tools">{bookmark}<button className="pin" aria-label="Close" onClick={close}><X /></button></div>
+    <section className="hero relative">
+      <Scenery r={r}/><Sky reading={reading} mode={mode} lighting={lighting}/>
+      <div className="relative">
+        <Caption reading={reading} mode={mode} lighting={lighting}/>
+        <h1>{r.name}</h1><p>{r.region}</p><Stats r={r}/>
+      </div>
+    </section>
+    <div className="profile-body">
+    <div className="flex justify-between items-center flex-wrap gap-3">
+      <Credits r={r}/>
+      {reading?.sky.rise&&reading.sky.set&&<small>Sunrise {reading.sky.rise} · Sunset {reading.sky.set} · {reading.sky.clouds}% cloud cover</small>}
+    </div>
+    <div className="scene-controls">
+      <label>Lighting <select value={lighting} onChange={e=>setLighting(e.target.value as LightingMode)}>
+        <option>Auto</option><option>Sunrise</option><option>Day</option><option>Sunset</option><option>Night</option>
+      </select></label>
+      <label>Weather effects <select value={mode} onChange={e=>setMode(e.target.value)}>
+        <option>Auto</option><option value="Snow">Preview snow</option>
+        <option value="Rain">Preview rain</option><option value="Mixed">Preview mixed</option><option value="Clouds">Preview clouds</option><option value="Fog">Preview fog</option>
+        <option value="Snowstorm">Preview snowstorm</option><option>Off</option>
+      </select></label>
+      <button className="location" onClick={()=>{setLighting('Night');setMode('Snowstorm')}}>Night snowstorm</button>
+      <button className="location" onClick={()=>{setLighting('Auto');setMode('Auto')}}>Reset to auto</button>
+    </div>
+    {(lighting==='Night'||(lighting==='Auto'&&reading?.sky.light==='Night'))&&
+      <small>Illustrative slope lights · Check resort hours for night skiing.</small>}
+    {pilots[r.name] && <div className="flex gap-2 my-4">
+      <button className="location" aria-pressed={!explore} onClick={()=>setExplore(false)}>Weather & map</button>
+      <button className="location" aria-pressed={explore} onClick={()=>setExplore(true)}>Trails & live</button>
+    </div>}
+    {explore && <Trails name={r.name} stars={stars} initial={initial ?? ''} />}
+    {!explore && <PlanningWeather r={r}/>}
+    {!explore && <div className="profile-grid"><section><Forecast r={r}/></section>
+      <section><h3>Resort location</h3><ResortMap r={r}/></section></div>}
+    </div>
+  </dialog>
+}
+function App() {
+  const [saved, save] = useState<string[]>(() => {
+    try { const value = JSON.parse(localStorage.getItem('mountains') || '[]'); return Array.isArray(value) ? value : [] } catch { return [] }
+  })
+  const [page, navigate] = useState<'discover'|'planner'|'pulse'>('discover')
+  const pulse = usePulse(saved)
+  const [mine, filter] = useState(false)
+  const [query, search] = useState('')
+  const [index, select] = useState(0)
+  const stars = useStars()
+  const [initial, setInitial] = useState<string>()
+  const [detail, show] = useState<Resort>()
+  const [point, locate] = useState<GeolocationCoordinates>()
+  const [notice, message] = useState('')
+  const list = resorts.filter(r => (!mine || saved.includes(r.name)) &&
+    (r.name + ' ' + r.region).toLowerCase().includes(query.trim().toLowerCase()))
+  if (point) list.sort((a, b) => miles(a, point) - miles(b, point))
+  const [map,setMap]=useState(false)
+  const prefs=loadPrefs()
+  const reading=(r:Resort)=>pulse.forecasts[resorts.indexOf(r)]?.data
+  const picks=list.flatMap(r=>{
+    const data=reading(r)
+    const score=data&&evaluate(data,prefs,point?miles(r,point):undefined)
+    return score?[{r,score}]:[]
+  }).sort((a,b)=>(b.score.trip??b.score.match)-(a.score.trip??a.score.match))
+  const best=picks[0]
+  const featured = list[index % list.length]
+  function pin(r: Resort) {
+    const active = saved.includes(r.name)
+    return <button className="pin" aria-label={(active ? 'Remove ' : 'Save ') + r.name} aria-pressed={active} onClick={() => {
+      const next = active ? saved.filter(n => n !== r.name) : [...saved, r.name]
+      save(next)
+      try { localStorage.setItem('mountains', JSON.stringify(next)) } catch { message('Changes will last until reload.') }
+    }}><Bookmark fill={active ? 'currentColor' : 'none'} /></button>
+  }
+  function nearby() {
+    if (point) { locate(undefined); select(0); return }
+    if (!navigator.geolocation) return message('Location unavailable. Search by region instead.')
+    message('Finding your location…')
+    navigator.geolocation.getCurrentPosition(p => { locate(p.coords); select(0); message('') },
+      () => message('Location unavailable. Try searching by state or country.'), { timeout: 10000 })
+  }
+  return <>
+    <header><div className="wrap flex items-center justify-between gap-4 flex-wrap">
+      <strong className="flex items-center gap-2"><MountainSnow size={34} />SlopeSync</strong>
+      <nav className="flex gap-6">{['Discover', 'My Mountains'].map((label, i) =>
+        <button key={label} aria-pressed={page==='discover' && mine === !!i} onClick={() => { navigate('discover'); filter(!!i); select(0); search('') }}>
+          {i ? <Bookmark /> : <Compass />}{label}{i > 0 && <small>{saved.length}</small>}</button>)}
+        <button aria-pressed={page==='planner'} onClick={()=>navigate('planner')}><Radar/>Trip planner</button>
+        <button aria-pressed={page==='pulse'} onClick={()=>navigate('pulse')}>Pulse
+          {!!pulse.unread.length&&<small role="status" className="badge">{pulse.unread.length}</small>}
+        </button>
+      </nav>
+      <button className="location" onClick={nearby}><LocateFixed />{point ? 'Clear location' : 'Use location'}</button>
+    </div></header>
+    <main className="wrap">
+      <p role="status">{notice}</p>
+      {page==='pulse'?<Pulse store={pulse} saved={saved} open={show}/> : page==='planner' ? <Planner point={point} nearby={nearby} open={show} saved={saved}/> : <>
+      <div className="flex justify-between items-center mb-4 gap-3 flex-wrap">
+        <div className="tag">✦ &nbsp; {point ? 'Nearest first' : 'Mountain spotlight'}</div>
+        <small>{legend} · Photos & illustrations</small></div>
+      {featured && <section className="hero relative">
+        <Scenery r={featured} key={featured.name}/>
+        {!detail&&<Sky reading={reading(featured)} mode="Auto"/>}
+        <div className="relative">
+          <p className="flex items-center gap-2"><MapPin size={16} />{featured.region}{point && ' · ' + miles(featured, point) + ' mi'}</p>
+          <h1>{featured.name}</h1><Caption reading={reading(featured)} mode="Auto"/>
+          <Stats r={featured} />
+          <div className="flex gap-3 mt-8"><button className="primary" onClick={() => show(featured)}>Explore mountain <ArrowUpRight /></button>{pin(featured)}</div>
+        </div>
+        {list.length > 1 && <div className="slides flex items-center gap-2">
+          <span className="mr-2">{index % list.length + 1} / {list.length}</span>
+          {[-1, 1].map(d => <button key={d} aria-label={d < 0 ? 'Previous mountain' : 'Next mountain'} onClick={() => select((index + d + list.length) % list.length)}>{d < 0 ? <ChevronLeft /> : <ChevronRight />}</button>)}</div>}
+      </section>}
+      {best&&<section className="recommend">
+        <div><div className="tag">{point?'Top trip':'Top weather match'} · {best.score.trip??best.score.match}/100</div>
+        <h3>{best.r.name}</h3>
+        <p>{best.score.snow}″ forecast over {prefs.days} {prefs.days===1?'day':'days'} · {prefs.ideal}°F preferred · {point?miles(best.r,point)+' mi straight-line':'Based on your trip preferences'}</p></div>
+        <button className="location" onClick={()=>show(best.r)}>View profile <ArrowUpRight/></button>
+        <button className="location" onClick={()=>navigate('planner')}>Edit preferences</button>
+      </section>}
+      <Shortcuts stars={stars} mine={mine} open={(r,id)=>{setInitial(id ?? '');show(r)}} />
+      <div className="flex items-center justify-between mt-9 mb-5 flex-wrap gap-4">
+        <h2>{mine ? 'My Mountains' : point ? 'Mountains near you' : 'Explore mountains'}</h2>
+        <button className="location" aria-pressed={map} onClick={()=>setMap(!map)}><MapPin/>{map?'Hide map':'Explore map'}</button>
+        <label className="flex items-center gap-3"><Search size={18} /><input type="search" aria-label="Search resorts or regions" placeholder="Search resorts or regions" value={query} onChange={e => { search(e.target.value); select(0) }} /></label></div>
+      {map&&list.length>0&&<DiscoveryMap list={list} open={show}/> }
+      {!list.length && <p>{mine && !saved.length ? 'Bookmark a resort in Discover to track it here.' : 'No matches. Try another mountain or region.'}</p>}
+      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        {list.map(r => <article key={r.name} className="relative">
+          <button className="block w-full text-left" onClick={() => show(r)}>
+            <div className="relative h-40 overflow-hidden"><Scenery r={r} card/>
+              <div className="absolute bottom-4 left-5"><b>{r.name}</b><p>{r.region}{point && ' · ' + miles(r, point) + ' mi'}</p></div></div>
+            <Stats r={r} /></button>{pin(r)}</article>)}
+      </div>
+      <details className="mt-6"><summary>Photography credits</summary>
+        {resorts.map(r=><p key={r.name}>{r.name} · <Credits r={r}/></p>)}
+      </details></>}</main>
+    {detail && <Details reading={reading(detail)} bookmark={pin(detail)} r={detail} stars={stars} initial={initial} close={() => {setInitial(undefined); show(undefined)}} />}</>
+}
+createRoot(document.getElementById('root')!).render(<Provider><App /></Provider>)

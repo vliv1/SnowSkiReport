@@ -1,0 +1,46 @@
+import type { ReactNode } from 'react'
+import type { Resort } from './resorts'
+export function Provider({ children }: { children: ReactNode }) { return <>{children}</> }
+export function Forecast({ r }: { r: Resort }) {
+  return <><h3>Five-day snowfall · Sample</h3>
+    <div className="flex items-end gap-3 h-36">{[1, 0.5, 0.2, 0.8, 0.4].map((factor, i) =>
+      <div className="text-center flex-1" key={i}>{Math.round(r.snow * factor)}″
+        <div className="rounded bg-sky-400 my-1" style={{ height: factor * 80 }} />Day {i + 1}</div>)}</div></>
+}
+export function ResortMap({ r }: { r: Resort }) {
+  return <a className="underline" href={`https://www.openstreetmap.org/#map=13/${r.lat}/${r.lon}`}>View {r.name} on OpenStreetMap ↗</a>
+}
+import { Snowflake } from 'lucide-react'
+export const legend = 'Sample conditions'
+export function Stats({ r }: { r: Resort }) {
+  return <div className="stats flex items-center gap-5">
+    <span><Snowflake />{r.snow}″ <small>24h</small></span>
+
+    <span>{r.temp}°F</span></div>
+}
+
+import { resorts } from './resorts'
+export function useForecasts(){
+  return resorts.map(r=>({pending:false,updated:1,day:'Sample',data:{
+    temp:r.temp,wind:10,scene:'Snow' as const,sky:{light:'Night' as const,clouds:38,fog:false,strength:1},
+    days:[1,0.5,0.2,0.8,0.4].map((factor,i)=>({day:'Day '+(i+1),inches:Math.round(r.snow*factor)}))
+  }}))
+}
+
+export function useReplay(r:Resort){
+  const hour=Math.floor(Date.now()/3600000)*3600000
+  return {isPending:false,isError:false,refetch:()=>{},data:Array.from({length:24},(_,i)=>({
+    at:hour-(23-i)*3600000,temp:r.temp+Math.round(6*Math.cos(i/4)),
+    wind:6+i%9,snow:+(r.snow*(i%5)/48).toFixed(2)
+  }))}
+}
+
+export function DiscoveryMap({list}:{list:Resort[];open:(r:Resort)=>void}){
+  return <div className="grid gap-2">{list.map(r=><ResortMap key={r.name} r={r}/>)}</div>
+}
+
+import type {MapProps} from './trails'
+import type {Report} from './operations'
+export function Geographic(_props:MapProps){return <p>Geographic overlays are available in connected mode.</p>}
+export function useReport(_key:string):{data?:Report;pending:boolean}{return {pending:false}}
+export function PlanningWeather(_props:{r:Resort}){return <p>Use connected mode for ski windows and the seven-week outlook.</p>}

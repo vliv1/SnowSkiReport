@@ -1,0 +1,1 @@
+{"extends":"./tsconfig.json","exclude":["src/connected.tsx","src/TrailMap.tsx","src/SkiOutlook.tsx","src/Atlas.tsx","src/MountainMap.tsx","src/SnowChart.tsx"]}
