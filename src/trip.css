@@ -23,3 +23,5 @@
 .hub-trend{display:flex;gap:3px;align-items:end;height:80px;background:repeating-linear-gradient(#aacbff1c 0 1px,transparent 1px 25%);border-bottom:var(--edge)}
 .hub-trend span{flex:1;max-width:32px;border-radius:4px 4px 0 0;background:linear-gradient(#91eaff,#8369e8)}
 @media(max-width:780px){.hub-grid{grid-template-columns:minmax(0,1fr)}.hub-line .primary{width:100%}}
+.hub-panel textarea{width:100%;resize:vertical;min-height:96px;background:#07162b;color:white;border:var(--edge);border-radius:12px;padding:12px;font-size:16px}
+.hub-dates{max-height:260px;overflow:auto;padding:3px}

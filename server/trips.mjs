@@ -23,11 +23,14 @@ function choices(values,limit,valid) {
 }
 export async function parseTrip(body,now=Date.now()) {
   const title=label(body?.title,72)
-  const days=choices(body.days,14,d=>{
+  const validDate=d=>{
     if(typeof d!=='string'||!/^\d{4}-\d\d-\d\d$/.test(d)) return false
     const at=Date.parse(d)
     return at>now-2*86400000 && at<=now+366*86400000 && new Date(at).toISOString().startsWith(d)
-  }).sort()
+  }
+  const days=choices(body.days,14,validDate).sort()
+  const start=body.start??days[0],end=body.end??days.at(-1)
+  check(validDate(start)&&validDate(end)&&start<=days[0]&&end>=days.at(-1))
   const {rows}=await directorySnapshot()
   const mountains=choices(body.mountains,10,id=>typeof id==='string').map(id=>{
     const area=rows.find(r=>r.id===id)
@@ -35,7 +38,7 @@ export async function parseTrip(body,now=Date.now()) {
     const {name,region,lat,lon,priority}=area
     return {id,name,region,lat,lon,featured:priority!==null,elevation:area.elevation}
   })
-  return {title,mountains,days,expires:new Date(Date.parse(days.at(-1))+2*86400000).toISOString()}
+  return {title,mountains,days,start,end,expires:new Date(Date.parse(end)+2*86400000).toISOString()}
 }
 export function parseVote(body,poll) {
   check(typeof body?.token==='string' && /^[a-f0-9]{64}$/.test(body.token))
@@ -45,15 +48,21 @@ export function parseVote(body,poll) {
     days:choices(body.days,14,d=>poll.days.includes(d))}
   return {key,vote}
 }
-export function publicTrip({code,title,mountains,days,ballots}) {
-  return {code,title,mountains,days,votes:Object.values(ballots)}
+export function parseComment(body){
+  const name=label(body?.name,32)
+  const text=body.text
+  check(typeof text==='string'&&text.trim()&&text.length<=500&&!/[\x00-\x09\x0b-\x1f]/.test(text))
+  return {name,text:text.trim(),at:new Date().toISOString()}
+}
+export function publicTrip({code,title,mountains,days,ballots,start_date,end_date,comments=[]}) {
+  return {code,title,mountains,days,start:start_date??days[0],end:end_date??days.at(-1),comments,votes:Object.values(ballots)}
 }
 export async function handleTrips(req,res) {
   const reply=(status,data)=>res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(data))
   const match=req.url.match(/^\/api\/trips(?:\/([A-F0-9]{12}))?$/)
   if(!match) return reply(404,null)
   const code=match[1], method=req.method
-  if(!(code?['GET','PUT']:['POST']).includes(method)) return reply(405,null)
+  if(!(code?['GET','PUT','POST']:['POST']).includes(method)) return reply(405,null)
   if(!allowed(req,method!=='GET')) return reply(429,null)
   let body
   if(method!=='GET'){
@@ -77,14 +86,20 @@ export async function handleTrips(req,res) {
       const id=randomBytes(6).toString('hex').toUpperCase()
       const [,rows]=await sql.transaction([
         sql`DELETE FROM trip_polls WHERE expires_at<=now()`,
-        sql`INSERT INTO trip_polls(code,title,mountains,days,expires_at)
-           VALUES(${id},${trip.title},${JSON.stringify(trip.mountains)}::jsonb,${JSON.stringify(trip.days)}::jsonb,${trip.expires}) RETURNING *`
+        sql`INSERT INTO trip_polls(code,title,mountains,days,start_date,end_date,expires_at)
+           VALUES(${id},${trip.title},${JSON.stringify(trip.mountains)}::jsonb,${JSON.stringify(trip.days)}::jsonb,${trip.start},${trip.end},${trip.expires}) RETURNING *`
       ])
       return reply(201,publicTrip(rows[0]))
     }
     const [poll]=await sql`SELECT * FROM trip_polls WHERE code=${code} AND expires_at>now()`
     if(!poll) return reply(404,null)
     if(method==='GET') return reply(200,publicTrip(poll))
+    if(method==='POST'){
+      const comment=parseComment(body)
+      const [updated]=await sql`UPDATE trip_polls SET comments=comments || ${JSON.stringify([comment])}::jsonb
+        WHERE code=${code} AND expires_at>now() AND jsonb_array_length(comments)<200 RETURNING *`
+      return updated?reply(201,publicTrip(updated)):reply(409,null)
+    }
     const {key,vote}=parseVote(body,poll)
     // Merge on the database row so simultaneous submissions cannot lose one another.
     const [next]=await sql`UPDATE trip_polls SET ballots=ballots || ${JSON.stringify({[key]:vote})}::jsonb

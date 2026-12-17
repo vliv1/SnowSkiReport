@@ -13,9 +13,9 @@ const toggle=(list:string[],id:string)=>list.includes(id)?list.filter(x=>x!==id)
 class PollError extends Error {
   constructor(readonly status:number,message:string){super(message)}
 }
-async function request(code='',body?:unknown):Promise<Poll>{
+async function request(code='',body?:unknown,method=code?'PUT':'POST'):Promise<Poll>{
   const res=await fetch('/api/trips'+(code?'/'+code:''),body?{
-    method:code?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+    method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
   }:{cache:'no-store'})
   if(!res.ok) throw new PollError(res.status,({
     400:'Check the name, mountains and dates.',404:'This code is incorrect or the poll has expired.',
@@ -28,8 +28,14 @@ function Create({join}:{join:(code:string)=>void}){
   const resorts=useResorts()
   const [title,setTitle]=useState('')
   const [mountains,setMountains]=useState<string[]>([])
-  const [date,setDate]=useState(today(1))
-  const [days,setDays]=useState<string[]>([])
+  const [start,setStart]=useState(today(1))
+  const [end,setEnd]=useState(today(2))
+  const validRange=start>=today()&&start<=end&&end<=today(365)
+  const dates=validRange?Array.from({length:1+(Date.parse(end)-Date.parse(start))/86400000},
+    (_,i)=>new Date(Date.parse(start)+i*86400000).toISOString().slice(0,10)):[]
+
+  const [selection,setDays]=useState<string[]>()
+  const days=selection??(dates.length<=14?dates:[])
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   const client=useQueryClient()
@@ -37,7 +43,7 @@ function Create({join}:{join:(code:string)=>void}){
     setBusy(true)
     setError('')
     try{
-      const poll=await request('',{title,mountains,days})
+      const poll=await request('',{title,mountains,days,start,end})
       client.setQueryData(['poll',poll.code],poll)
       join(poll.code)
     }catch(e){setError((e as Error).message)}
@@ -55,13 +61,23 @@ function Create({join}:{join:(code:string)=>void}){
         onClick={()=>setMountains(toggle(mountains,id))}>{r.name}</button>
     })}</div>
     <p>Save more resorts in Discover to include them here.</p>
-    <h3>Possible dates · {days.length}/14</h3>
+    <h3>Trip dates</h3>
     <div className="hub-line">
-      <input type="date" aria-label="Possible date" min={today()} max={today(365)} value={date} onChange={e=>setDate(e.target.value)}/>
-      <button className="location" disabled={!date||date<today()||date>today(365)||days.includes(date)||days.length>=14}
-        onClick={()=>setDays([...days,date].sort())}>Add date</button>
+      <label>Start date<input type="date" min={today()} max={today(365)} value={start} onChange={e=>{
+        const next=e.target.value
+        setStart(next)
+        if(next>end)setEnd(next)
+        setDays(undefined)
+      }}/></label>
+      <label>End date<input type="date" min={start||today()} max={today(365)} value={end}
+        onChange={e=>{setEnd(e.target.value);setDays(undefined)}}/></label>
     </div>
-    <div className="hub-options">{days.map(d=><button key={d} aria-pressed="true" onClick={()=>setDays(toggle(days,d))}>{dateText(d)} ×</button>)}</div>
+    {!validRange?<p role="alert">Choose a valid trip range within the next year.</p>:<>
+      <h3>Ski days to vote on · {days.length}/14</h3>
+      <p>Choose up to 14 days. Deselect travel days to keep them out of the vote.</p>
+      <div className="hub-options hub-dates">{dates.map(d=><button key={d} aria-pressed={days.includes(d)}
+        disabled={!days.includes(d)&&days.length>=14} onClick={()=>setDays(toggle(days,d))}>{dateText(d)}</button>)}</div>
+    </>}
     <button className="primary" disabled={busy||!title.trim()||!days.length||!mountains.length} onClick={create}>{busy?'Creating…':'Create invite code'}</button>
     {error&&<p role="alert">{error}</p>}
   </section>
@@ -105,6 +121,42 @@ function Ballot({poll}:{poll:Poll}){
   </section>
 }
 
+function Comments({poll}:{poll:Poll}){
+  const client=useQueryClient()
+  const [name,setName]=useState(()=>readLocal('slope.ballot.'+poll.code,{name:''}).name)
+  const [text,write]=useState('')
+  const [busy,setBusy]=useState(false)
+  const [error,setError]=useState('')
+  async function post(){
+    setBusy(true)
+    setError('')
+    try{
+      const next=await request(poll.code,{name,text},'POST')
+      await client.cancelQueries({queryKey:['poll',poll.code]})
+      client.setQueryData(['poll',poll.code],next)
+      write('')
+    }catch(e){setError(e instanceof PollError&&e.status===409?'This discussion is full.':(e as Error).message)}
+    finally{setBusy(false)}
+  }
+  return <section className="hub-panel">
+    <h2>Trip comments · {poll.comments.length}</h2>
+    <p>Discuss rides, lodging and plans. Anyone with the invite can read and post comments. Names are unverified.</p>
+    <form onSubmit={e=>{e.preventDefault();void post()}}>
+      <fieldset disabled={busy}>
+        <label>Comment as<input value={name} maxLength={32} placeholder="First name or nickname" onChange={e=>setName(e.target.value)}/></label>
+        <label>Comment<textarea rows={3} value={text} maxLength={500} placeholder="Who wants to carpool?" onChange={e=>write(e.target.value)}/></label>
+        <div className="hub-line"><button className="primary" disabled={!name.trim()||!text.trim()}>{busy?'Posting…':'Post comment'}</button>
+          <small>{text.length}/500</small></div>
+      </fieldset>
+      {error&&<p role="alert">{error}</p>}
+    </form>
+    <div aria-live="polite">{[...poll.comments].reverse().map((c,i)=><article key={poll.comments.length-i} className="hub-row">
+      <strong>{c.name}</strong> · <small><time dateTime={c.at}>{new Date(c.at).toLocaleString()}</time></small>
+      <p style={{whiteSpace:'pre-wrap'}}>{c.text}</p>
+    </article>)}</div>
+  </section>
+}
+
 function Results({poll,watch}:Pick<HubProps,'watch'>&{poll:Poll}){
   const [message,say]=useState('')
   const url=location.origin+location.pathname+'#trip='+poll.code
@@ -113,6 +165,7 @@ function Results({poll,watch}:Pick<HubProps,'watch'>&{poll:Poll}){
     <section className="hub-panel">
       <div className="tag">Group trip · {poll.code}</div>
       <h2>{poll.title}</h2>
+      <strong>{dateText(poll.start)}{poll.start!==poll.end&&' – '+dateText(poll.end)}</strong>
       <div className="hub-line">
         <input readOnly aria-label="Invite link" value={url} onFocus={e=>e.target.select()}/>
         <button className="location" onClick={async()=>{
@@ -140,6 +193,7 @@ function Results({poll,watch}:Pick<HubProps,'watch'>&{poll:Poll}){
           <p>{v.days.map(dateText).join(' · ')}</p></div>)}
       </section>
     </div>
+    <Comments poll={poll}/>
   </>
 }
 

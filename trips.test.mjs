@@ -46,3 +46,19 @@ test('daytime summary uses only valid resort-local daylight hours on the selecte
   assert.deepEqual(daytime(h,days[0]),{hours:1,low:24,high:24,wind:7,snow:'1.0'})
   assert.equal(daytime(h,days[1]),null)
 })
+
+test('trip dates include travel days and bound the ballot',async()=>{
+  const range={...trip,start:'2026-12-21',end:'2026-12-25'}
+  assert.equal((await parseTrip(range,now)).expires,'2026-12-27T00:00:00.000Z')
+  await assert.rejects(parseTrip({...range,end:'2026-12-21'},now))
+  await assert.rejects(parseTrip({...range,start:'2026-12-23'},now))
+  const legacy=publicTrip({...trip,ballots:{}})
+  assert.deepEqual([legacy.start,legacy.end,legacy.comments],[...days,[]])
+})
+
+test('comments require a name and bounded plain text',async()=>{
+  const {parseComment}=await import('./server/trips.mjs')
+  for(const text of ['  ','a'.repeat(501),null])assert.throws(()=>parseComment({name:'Pat',text}))
+  assert.throws(()=>parseComment({name:' ',text:'Hello'}))
+  assert.equal(parseComment({name:'Pat',text:' Hi\nall '}).text,'Hi\nall')
+})

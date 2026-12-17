@@ -81,3 +81,7 @@ CREATE TABLE IF NOT EXISTS trip_polls (
   ballots jsonb NOT NULL DEFAULT '{}',
   expires_at timestamptz NOT NULL
 );
+
+ALTER TABLE trip_polls ADD COLUMN IF NOT EXISTS start_date text;
+ALTER TABLE trip_polls ADD COLUMN IF NOT EXISTS end_date text;
+ALTER TABLE trip_polls ADD COLUMN IF NOT EXISTS comments jsonb NOT NULL DEFAULT '[]';
