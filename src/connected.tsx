@@ -12,7 +12,7 @@ export function Provider({ children }: { children: ReactNode }) {
 }
 function options(r: Resort) {
   return {
-    queryKey: ['weather', r.lat, r.lon],
+    queryKey: ['weather-week', r.lat, r.lon],
     queryFn: ({ signal }: {signal: AbortSignal}) => weather(r, signal),
     staleTime: 900000, refetchInterval: 900000, retry: 1
   }
@@ -41,7 +41,7 @@ export function Stats({ r }: { r: Resort }) {
 export function Forecast({ r }: { r: Resort }) {
   const q = useWeather(r)
   return <>
-    <h3>Five-day snowfall forecast</h3>
+    <h3>Seven-day snowfall forecast</h3>
     {q.data && <>
       <small>Full local days in inches · Model time {q.data.time} local</small>
       <Suspense fallback="Loading chart…"><SnowChart days={q.data.days} /></Suspense>
@@ -60,20 +60,47 @@ export function ResortMap({ r }: { r: Resort }) {
 }
 
 import {frames} from './journal'
-export function useReplay(r:Resort){
+import {mergeHistory, type HistoryData, type ReplayData} from './history'
+
+async function loadReplay(r: Resort, signal: AbortSignal): Promise<ReplayData> {
+  const key = pilots[r.name].key
+  let saved: HistoryData = {weather: [], reports: []}
+  try {
+    const res = await fetch('/api/history/' + key, {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
+    })
+    if (res.ok) {
+      const data = await res.json()
+      if (Array.isArray(data?.weather) && Array.isArray(data?.reports)) saved = data
+    }
+  } catch {
+    signal.throwIfAborted()
+  }
+  const now = Date.now()
+  if (saved.weather.filter(f => f.at > now - 86400000 && f.at <= now).length === 24) {
+    return mergeHistory(saved, [], now)
+  }
+  // Preserve the original 24-hour replay when the database is off or catching up.
+  try {
+    const params = new URLSearchParams({
+      latitude: String(r.lat), longitude: String(r.lon), timeformat: 'unixtime',
+      hourly: 'temperature_2m,wind_speed_10m,snowfall', temperature_unit: 'fahrenheit',
+      wind_speed_unit: 'mph', past_hours: '24', forecast_hours: '1',
+    })
+    const response = await fetch('https://api.open-meteo.com/v1/forecast?' + params, {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
+    })
+    if (response.ok) return mergeHistory(saved, frames((await response.json()).hourly, now), now)
+  } catch {
+    signal.throwIfAborted()
+  }
+  return mergeHistory(saved, [], now)
+}
+export function useReplay(r: Resort) {
   return useQuery({
-    queryKey:['replay',r.lat,r.lon],
-    queryFn: async ({signal})=>{
-      const params=new URLSearchParams({
-        latitude:String(r.lat),longitude:String(r.lon),timeformat:'unixtime',
-        hourly:'temperature_2m,wind_speed_10m,snowfall',temperature_unit:'fahrenheit',
-        wind_speed_unit:'mph',past_hours:'24',forecast_hours:'1'
-      })
-      const response=await fetch('https://api.open-meteo.com/v1/forecast?'+params,
-        {signal:AbortSignal.any([signal,AbortSignal.timeout(10000)])})
-      if(!response.ok)throw Error('Replay unavailable')
-      return frames((await response.json()).hourly,Date.now())
-    },staleTime:900000,refetchInterval:900000,retry:1
+    queryKey: ['replay', r.lat, r.lon],
+    queryFn: ({signal}) => loadReplay(r, signal),
+    staleTime: 300000, refetchInterval: 900000, retry: 1,
   })
 }
 
@@ -102,5 +129,12 @@ export function useReport(key:string){
 }
 export function PlanningWeather({r}:{r:Resort}){
   const {data}=useReport(pilots[r.name].key)
-  return <SkiOutlook r={r} closed={operations(data).total?.open===0}/>
+  const forecast=useWeather(r)
+  return <SkiOutlook r={r} closed={operations(data).total?.open===0} days={forecast.data?.days}
+    loading={forecast.isPending} cached={forecast.isError}/>
+}
+
+const SnowRadar = lazy(() => import('./SnowRadar'))
+export function RadarPanel({r}: {r: Resort}) {
+  return <Suspense fallback="Loading snow radar…"><SnowRadar r={r}/></Suspense>
 }

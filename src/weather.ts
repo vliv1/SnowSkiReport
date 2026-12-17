@@ -2,24 +2,43 @@ import type { Resort } from './resorts'
 
 interface Reading {
   current: { temperature_2m: number; wind_speed_10m: number; time: string; snowfall?:number; rain?:number; showers?:number; weather_code?:number; cloud_cover?:number; is_day?:number }
-  daily: { time: string[]; snowfall_sum: number[]; sunrise?:string[]; sunset?:string[] }
+  daily: {
+    time:string[]; snowfall_sum:number[]; sunrise?:string[]; sunset?:string[]
+    temperature_2m_max?:number[]; temperature_2m_min?:number[]; wind_speed_10m_max?:number[]
+    weather_code?:number[]
+  }
 }
+
+// The API supplies calendar dates in the resort's timezone. Format them without
+// converting midnight to the visitor's timezone, which can change the weekday.
+const weekday = new Intl.DateTimeFormat('en-US', {weekday:'long', timeZone:'UTC'})
+const monthDay = new Intl.DateTimeFormat('en-US', {month:'short', day:'numeric', timeZone:'UTC'})
+const rounded = (value?:number) => value != null && Number.isFinite(value) ? Math.round(value) : null
+export type ForecastDay = ReturnType<typeof parseWeather>['days'][number]
 
 export function parseWeather({ current, daily }: Reading) {
   if (!Number.isFinite(current?.temperature_2m) || !Number.isFinite(current?.wind_speed_10m) ||
     typeof current.time !== 'string' || !Array.isArray(daily?.time) ||
-    daily.time.length !== 5 || !Array.isArray(daily.snowfall_sum) ||
-    daily.snowfall_sum.length !== 5 || !daily.snowfall_sum.every(n => Number.isFinite(n) && n >= 0) ||
-    !daily.time.every(d => /^\d{4}-\d{2}-\d{2}$/.test(d)) || !current.time.startsWith(daily.time[0]))
+    daily.time.length !== 7 || !Array.isArray(daily.snowfall_sum) ||
+    daily.snowfall_sum.length !== 7 || !daily.snowfall_sum.every(n => Number.isFinite(n) && n >= 0) ||
+    !daily.time.every((d,i) => /^\d{4}-\d{2}-\d{2}$/.test(d) &&
+      Number.isFinite(Date.parse(d)) && new Date(d).toISOString().slice(0,10) === d &&
+      Date.parse(d) === Date.parse(daily.time[0]) + i * 86400000) || !current.time.startsWith(daily.time[0]))
     throw Error('Incomplete or inconsistent forecast')
   return {
     scene: precipitation(current),
     sky: skyConditions(current,daily),
     temp: Math.round(current.temperature_2m), wind: Math.round(current.wind_speed_10m),
     time: current.time.replace('T', ' '),
-    days: daily.time.map((date, i) => ({
-      day: date.slice(5), inches: +(daily.snowfall_sum[i] / 2.54).toFixed(1)
-    }))
+    days: daily.time.map((date, i) => {
+      const name = weekday.format(Date.parse(date))
+      return {
+        date, weekday: name, day: name.slice(0,3), label: monthDay.format(Date.parse(date)),
+        inches: +(daily.snowfall_sum[i] / 2.54).toFixed(1),
+        high: rounded(daily.temperature_2m_max?.[i]), low: rounded(daily.temperature_2m_min?.[i]),
+        wind: rounded(daily.wind_speed_10m_max?.[i]), code: daily.weather_code?.[i] ?? null,
+      }
+    })
   }
 }
 
@@ -27,7 +46,8 @@ export async function weather(r: Resort, signal: AbortSignal) {
   const params = new URLSearchParams({
     latitude: String(r.lat), longitude: String(r.lon), timezone: 'auto',
     current: 'temperature_2m,wind_speed_10m,snowfall,rain,showers,weather_code,cloud_cover,is_day', temperature_unit: 'fahrenheit',
-    wind_speed_unit: 'mph', daily: 'snowfall_sum,sunrise,sunset', forecast_days: '5'
+    wind_speed_unit: 'mph', daily: 'snowfall_sum,sunrise,sunset,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,weather_code',
+    forecast_days: '7'
   })
   const response = await fetch('https://api.open-meteo.com/v1/forecast?' + params,
     { signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]) })

@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react'
 import {Bell,Activity} from 'lucide-react'
-import {legend,useForecasts} from './features'
+import {legend,useForecasts,RadarPanel} from './features'
 import {resorts,type Resort} from './resorts'
 import {empty,record,type Journal,type Rule} from './journal'
 import {Replay,clock} from './Replay'
@@ -53,37 +53,36 @@ export function Pulse({store,saved,open}:{store:ReturnType<typeof usePulse>;save
       <div><div className="tag flex gap-2 items-center"><Activity size={18}/>{legend}</div>
       <h1>Mountain Pulse</h1>
       <p>Forecast changes saved on this device. Times shown in your time zone.</p></div>
-      <select value={resort.name} aria-label="Replay and alert resort" onChange={e=>choose(e.target.value)}>
+      <select value={resort.name} aria-label={demo?'Replay and alert resort':'Radar, replay and alert resort'} onChange={e=>choose(e.target.value)}>
         {resorts.map(r=><option key={r.name}>{r.name}</option>)}
       </select>
     </div>
     {temporary&&<p role="alert">Storage unavailable. Changes last until reload.</p>}
     <div className="grid lg:grid-cols-2 gap-5 items-start">
-      <div className="grid gap-5 min-w-0">
-        <Replay key={name} resort={resort}/>
-        <article>
-          <h3 className="flex gap-2 items-center"><Bell size={20}/>Alerts · {resort.name}</h3>
-          <p>In-app alerts appear when a new reading crosses your threshold while SlopeSync is active.</p>
-          <div className="grid grid-cols-2 gap-3 my-4">
-            <label>Today's snow forecast
-              <select value={rule.snow} onChange={e=>change({snow:+e.target.value})}>
-                {[0,1,2,3,6,9,12].map(n=><option key={n} value={n}>{n?n+'″ or more':'Off'}</option>)}
-              </select>
-            </label>
-            <label>Current wind
-              <select value={rule.wind} onChange={e=>change({wind:+e.target.value})}>
-                {[0,10,15,20,25,30,40].map(n=><option key={n} value={n}>{n?n+' mph or more':'Off'}</option>)}
-              </select>
-            </label>
-          </div>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={rule.quiet}
-            onChange={e=>change({quiet:e.target.checked})}/>Mute from 10 PM to 7 AM local time</label>
-          <small>{status.data?'Today’s forecast '+status.data.days[0].inches+'″ · Wind '+status.data.wind+' mph':
-            status.pending?'Checking weather…':'Forecast unavailable'}</small>
-          {demo&&<p>Demo readings are static. Alerts require new data.</p>}
-        </article>
-      </div>
-      <article>
+      <Replay key={name} resort={resort}/>
+      {!demo && <RadarPanel key={'radar-'+name} r={resort}/>}
+      <article className="lg:col-start-1">
+        <h3 className="flex gap-2 items-center"><Bell size={20}/>Alerts · {resort.name}</h3>
+        <p>In-app alerts appear when a new reading crosses your threshold while SlopeSync is active.</p>
+        <div className="grid grid-cols-2 gap-3 my-4">
+          <label>Today's snow forecast
+            <select value={rule.snow} onChange={e=>change({snow:+e.target.value})}>
+              {[0,1,2,3,6,9,12].map(n=><option key={n} value={n}>{n?n+'″ or more':'Off'}</option>)}
+            </select>
+          </label>
+          <label>Current wind
+            <select value={rule.wind} onChange={e=>change({wind:+e.target.value})}>
+              {[0,10,15,20,25,30,40].map(n=><option key={n} value={n}>{n?n+' mph or more':'Off'}</option>)}
+            </select>
+          </label>
+        </div>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={rule.quiet}
+          onChange={e=>change({quiet:e.target.checked})}/>Mute from 10 PM to 7 AM local time</label>
+        <small>{status.data?'Today’s forecast '+status.data.days[0].inches+'″ · Wind '+status.data.wind+' mph':
+          status.pending?'Checking weather…':'Forecast unavailable'}</small>
+        {demo&&<p>Demo readings are static. Alerts require new data.</p>}
+      </article>
+      <article className={demo?'lg:col-start-2 lg:row-start-1 lg:row-span-2':''}>
         <div className="flex justify-between gap-3 flex-wrap items-center">
           <h3>Activity</h3>
           <select aria-label="Activity filter" value={scope} onChange={e=>filter(e.target.value)}>

@@ -9,8 +9,11 @@
     "preview": "vite preview",
     "demo": "vite --mode demo",
     "build:demo": "tsc -p tsconfig.demo.json && vite build --mode demo && node standalone.mjs",
-    "start": "node server/index.mjs",
-    "test": "node --test *.test.mjs"
+    "start": "node --env-file-if-exists=.env server/index.mjs",
+    "test": "node --test *.test.mjs",
+    "db:check": "node --env-file-if-exists=.env server/check-db.mjs",
+    "db:setup": "node --env-file-if-exists=.env server/setup-db.mjs",
+    "collect": "node --env-file-if-exists=.env server/collect.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",

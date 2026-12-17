@@ -30,13 +30,18 @@ export function record(book:Journal, samples:Snapshot[], hour:number){
 }
 
 interface Hourly {time:number[]; temperature_2m:number[]; wind_speed_10m:number[]; snowfall:number[]}
-export function frames(h:Hourly,now:number):Frame[]{
+export function validHours(h:Hourly,now:number,hours:number){
   if(!Array.isArray(h?.time)) throw Error('Missing hours')
-  const result=h.time.flatMap((time,i)=>{
+  return h.time.flatMap((time,i)=>{
     const at=time*1000, temp=h.temperature_2m?.[i], wind=h.wind_speed_10m?.[i], cm=h.snowfall?.[i]
-    if(![time,temp,wind,cm].every(Number.isFinite)||at>now||at<=now-86400000||cm<0||wind<0)return []
-    return [{at,temp:Math.round(temp),wind:Math.round(wind),snow:+(cm/2.54).toFixed(2)}]
+    if(![time,temp,wind,cm].every(Number.isFinite)||time%3600!==0||at>now||at<=now-hours*3600000||cm<0||wind<0)return []
+    return [{seconds:time,temp,wind,cm}]
   })
+}
+export function frames(h:Hourly,now:number):Frame[]{
+  const result=validHours(h,now,24).map(({seconds,temp,wind,cm})=>({
+    at:seconds*1000,temp:Math.round(temp),wind:Math.round(wind),snow:+(cm/2.54).toFixed(2)
+  }))
   if(!result.length) throw Error('No recent hours')
   return result
 }

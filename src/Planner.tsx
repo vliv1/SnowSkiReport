@@ -5,7 +5,7 @@ import {legend, useForecasts} from './features'
 import {defaults, evaluate, type Preferences} from './scoring'
 
 const controls = [
-  ['days','Forecast window',[1,3,5],' days'],
+  ['days','Forecast window',[1,3,5,7],' days'],
   ['target','Snow goal',[1,3,6,9,12,18],'″'],
   ['ideal','Ideal temperature',[10,15,20,25,30,35,40],'°F'],
   ['windLimit','Wind limit',[5,10,15,20,25,30],' mph'],
@@ -92,7 +92,7 @@ export function Planner({point,nearby,open,saved}:Props){
       return <article key={r.name} className="outlook">
         <div><button className="flex items-center gap-1 font-semibold text-left" onClick={()=>open(r)}>{r.name}<ArrowUpRight/></button>
           <small>{distance==null?r.region:distance+' mi straight-line'}</small></div>
-        {score&&data?<><div className="flex items-end gap-2">
+        {score&&data?<><div className="flex items-end gap-1 min-w-0">
           {score.days.map(d=><div className="day" key={d.day}>{d.inches}″
             <div style={{height:Math.max(2,d.inches/max*42),opacity:d.inches?1:0.25}}/><small>{d.day}</small></div>)}
         </div>

@@ -3,3 +3,30 @@ CREATE TABLE IF NOT EXISTS resort_reports (
   checked_at timestamptz NOT NULL,
   report jsonb NOT NULL
 );
+
+-- First successful scheduled check per UTC hour. An unverified report has no counts.
+CREATE TABLE IF NOT EXISTS resort_report_history (
+  resort_key text NOT NULL,
+  hour_at timestamptz NOT NULL,
+  checked_at timestamptz NOT NULL,
+  report jsonb NOT NULL,
+  open_trails integer,
+  total_trails integer,
+  PRIMARY KEY (resort_key, hour_at),
+  CHECK (hour_at = date_trunc('hour', checked_at, 'UTC')),
+  CHECK ((open_trails IS NULL AND total_trails IS NULL) OR
+         (open_trails IS NOT NULL AND total_trails IS NOT NULL AND
+          total_trails > 0 AND open_trails BETWEEN 0 AND total_trails))
+);
+
+-- The model hour is the end of the preceding snowfall interval.
+CREATE TABLE IF NOT EXISTS resort_weather_hourly (
+  resort_key text NOT NULL,
+  hour_at timestamptz NOT NULL,
+  collected_at timestamptz NOT NULL DEFAULT now(),
+  temperature_f real NOT NULL,
+  wind_mph real NOT NULL CHECK (wind_mph >= 0),
+  snow_cm real NOT NULL CHECK (snow_cm >= 0),
+  PRIMARY KEY (resort_key, hour_at),
+  CHECK (hour_at = date_trunc('hour', hour_at, 'UTC'))
+);

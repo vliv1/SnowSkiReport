@@ -1,0 +1,42 @@
+import {neon} from '@neondatabase/serverless'
+
+async function checkDatabase() {
+  if (!process.env.DATABASE_URL) {
+    console.error('DATABASE_URL is missing. No query sent.')
+    return 1
+  }
+  const sql = neon(process.env.DATABASE_URL, {fetchOptions: {signal: AbortSignal.timeout(15000)}})
+  const tables = await sql`
+    SELECT name, to_regclass(name) IS NOT NULL AS found,
+           has_table_privilege(to_regclass(name), 'SELECT') AS readable,
+           has_table_privilege(to_regclass(name), 'INSERT') AS insertable,
+           has_table_privilege(to_regclass(name), 'UPDATE') AS updatable
+    FROM (VALUES ('resort_reports'), ('resort_report_history'), ('resort_weather_hourly')) AS t(name)`
+  console.log('PostgreSQL connection OK.')
+  console.table(tables)
+  if (tables.some(t => !t.found)) {
+    console.error('Missing SlopeSync tables. Check the target database and run npm run db:setup.')
+    return 2
+  }
+  if (tables.some(t => !t.readable || !t.insertable || (t.name === 'resort_reports' && !t.updatable))) {
+    console.error('Missing read or write privileges.')
+    return 2
+  }
+  const totals = await sql`
+    SELECT 'Latest reports' AS source, count(*) AS rows, max(checked_at) AS latest FROM resort_reports
+    UNION ALL
+    SELECT 'Archived reports', count(*), max(checked_at) FROM resort_report_history
+    UNION ALL
+    SELECT 'Hourly weather', count(*), max(hour_at) FROM resort_weather_hourly`
+  console.table(totals)
+  return 0
+}
+
+try {
+  process.exitCode = await checkDatabase()
+} catch (err) {
+  const reason = {'28P01': 'Authentication failed', '3D000': 'Database missing',
+    '42501': 'Permission denied', '42703': 'Unexpected report schema'}[err?.code]
+  console.error(reason || 'Database check failed. Verify the Neon URL, network access and database configuration.')
+  process.exitCode = 1
+}

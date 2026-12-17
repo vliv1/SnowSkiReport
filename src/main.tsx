@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MountainSnow, Radar, Bookmark, Compass, LocateFixed, ArrowUpRight, Search, MapPin, X, ChevronLeft, ChevronRight } from 'lucide-react'
 import { resorts, miles, type Resort } from './resorts'
-import { Provider, Stats, legend, Forecast, ResortMap, DiscoveryMap, PlanningWeather } from './features'
+import { Provider, Stats, legend, Forecast, ResortMap, DiscoveryMap, PlanningWeather, RadarPanel } from './features'
 import { Scenery, Credits, Sky, Caption, type Reading, type LightingMode } from './Scenery'
 import { evaluate } from './scoring'
 import { loadPrefs } from './Planner'
@@ -18,7 +18,7 @@ function Details({ r, close, stars, initial, reading, bookmark }: {
 }) {
   const [lighting,setLighting]=useState<LightingMode>('Auto')
   const [mode,setMode]=useState("Auto")
-  const [explore, setExplore] = useState(initial !== undefined)
+  const [panel, setPanel] = useState<'weather'|'radar'|'trails'>(initial === undefined ? 'weather' : 'trails')
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => ref.current?.showModal(), [])
   return <dialog className="profile" ref={ref} onClose={close} aria-label={r.name}>
@@ -49,13 +49,15 @@ function Details({ r, close, stars, initial, reading, bookmark }: {
     </div>
     {(lighting==='Night'||(lighting==='Auto'&&reading?.sky.light==='Night'))&&
       <small>Illustrative slope lights · Check resort hours for night skiing.</small>}
-    {pilots[r.name] && <div className="flex gap-2 my-4">
-      <button className="location" aria-pressed={!explore} onClick={()=>setExplore(false)}>Weather & map</button>
-      <button className="location" aria-pressed={explore} onClick={()=>setExplore(true)}>Trails & live</button>
+    {pilots[r.name] && <div className="flex flex-wrap gap-2 my-4">
+      <button className="location" aria-pressed={panel==='weather'} onClick={()=>setPanel('weather')}>Weather & map</button>
+      {!legend.startsWith('Sample') && <button className="location" aria-pressed={panel==='radar'} onClick={()=>setPanel('radar')}><Radar/>Snow radar</button>}
+      <button className="location" aria-pressed={panel==='trails'} onClick={()=>setPanel('trails')}>Trails & live</button>
     </div>}
-    {explore && <Trails name={r.name} stars={stars} initial={initial ?? ''} />}
-    {!explore && <PlanningWeather r={r}/>}
-    {!explore && <div className="profile-grid"><section><Forecast r={r}/></section>
+    {panel==='radar' && <RadarPanel r={r}/>}
+    {panel==='trails' && <Trails name={r.name} stars={stars} initial={initial ?? ''} />}
+    {panel==='weather' && <PlanningWeather r={r}/>}
+    {panel==='weather' && <div className="profile-grid"><section><Forecast r={r}/></section>
       <section><h3>Resort location</h3><ResortMap r={r}/></section></div>}
     </div>
   </dialog>

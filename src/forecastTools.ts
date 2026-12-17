@@ -1,27 +1,17 @@
 import type { Resort } from './resorts'
-type Daily = {time:string[]} & Record<string,unknown>
 const avg=(a:number[])=>a.reduce((n,v)=>n+v,0)/a.length
-const datePattern=/^\d{4}-\d{2}-\d{2}$/
 
-export function weeks(d:Daily){
-  if(!Array.isArray(d?.time)||d.time.length!==49||d.time.some((day,i)=>
-    !datePattern.test(day)||Date.parse(day)!==Date.parse(d.time[0])+86400000*i))throw Error('Incomplete dates')
-  function metric(key:string,start:number,precip=false){
-    const values=Object.entries(d).flatMap(([name,series])=>{
-      if(!new RegExp('^'+key+'(_member[0-9]+)?$').test(name)||!Array.isArray(series))return []
-      const week=series.slice(start,start+7)
-      if(week.length!==7||!week.every(Number.isFinite))return []
-      return [precip?avg(week)*7/25.4:avg(week)*1.8+32]
-    }).sort((a,b)=>a-b)
-    if(values.length<26)return null
-    const quantile=(q:number)=>values[Math.floor((values.length-1)*q)]
-    return {median:quantile(.5),low:quantile(.1),high:quantile(.9)}
-  }
-  return Array.from({length:7},(_,i)=>{
-    const n=i*7
-    return {start:d.time[n],end:d.time[n+6],high:metric('temperature_2m_max',n),
-      low:metric('temperature_2m_min',n),wet:metric('precipitation_sum',n,true)}
-  })
+export const skiThresholds = {best: 75, moderate: 45} as const
+
+export function skiRating(score: number) {
+  if (score >= skiThresholds.best) return 'Best'
+  if (score >= skiThresholds.moderate) return 'Moderate'
+  return 'Poor'
+}
+
+export type SkiWindow = ReturnType<typeof windows>[number]
+export function windowTime(start: number) {
+  return String(start).padStart(2, '0') + ':00–' + (start + 3) + ':00'
 }
 
 interface Hourly {
@@ -47,36 +37,26 @@ export function windows(h:Hourly,now:string,ideal:number,windLimit:number){
     const rain=ends.reduce((s,j)=>s+h.rain[j]+h.showers[j],0)
     const snow=ends.reduce((s,j)=>s+h.snowfall[j],0)/2.54
     const fog=span.some(j=>[45,48].includes(h.weather_code[j]))
-    const score=Math.round(85+Math.min(15,snow*8)-Math.min(35,Math.abs(temp-ideal)*2)
-      -Math.min(40,Math.max(0,wind-windLimit)*3)-Math.min(50,rain*18)-(fog?25:0))
-    return [{date,start,temp,wind,rain,snow,score}]
+    const score=Math.max(0, Math.round(85+Math.min(15,snow*8)-Math.min(35,Math.abs(temp-ideal)*2)
+      -Math.min(40,Math.max(0,wind-windLimit)*3)-Math.min(50,rain*18)-(fog?25:0)))
+    return [{date,start,temp,wind,rain,snow,score,rating:skiRating(score)}]
   })
   const best=new Map<string,typeof candidates[number]>()
   for(const c of candidates)if(c.score>(best.get(c.date)?.score??-Infinity))best.set(c.date,c)
   return [...best.values()].sort((a,b)=>b.score-a.score)
 }
 
-async function request(r:Resort,seasonal:boolean,signal:AbortSignal){
-  const params=new URLSearchParams({latitude:String(r.lat),longitude:String(r.lon),timezone:'auto'})
-  if(seasonal){
-    params.set('daily','temperature_2m_max,temperature_2m_min,precipitation_sum')
-    params.set('forecast_days','49')
-  }else{
-    params.set('forecast_days','7')
-    params.set('hourly','temperature_2m,wind_speed_10m,rain,showers,snowfall,weather_code,is_day')
-    params.set('temperature_unit','fahrenheit')
-    params.set('wind_speed_unit','mph')
-  }
-  const base=seasonal?'https://seasonal-api.open-meteo.com/v1/seasonal':'https://api.open-meteo.com/v1/forecast'
-  const response=await fetch(base+'?'+params,{signal:AbortSignal.any([signal,AbortSignal.timeout(16000)])})
-  if(!response.ok)throw Error('Weather service unavailable')
-  return response.json()
-}
-export async function outlook(r:Resort,signal:AbortSignal){
-  return weeks((await request(r,true,signal)).daily)
-}
 export async function hours(r:Resort,signal:AbortSignal):Promise<{hourly:Hourly;timezone:string}>{
-  const {hourly,timezone}=await request(r,false,signal)
+  const params=new URLSearchParams({
+    latitude:String(r.lat),longitude:String(r.lon),timezone:'auto',forecast_days:'7',
+    hourly:'temperature_2m,wind_speed_10m,rain,showers,snowfall,weather_code,is_day',
+    temperature_unit:'fahrenheit',wind_speed_unit:'mph'
+  })
+  const response=await fetch('https://api.open-meteo.com/v1/forecast?'+params,{
+    signal:AbortSignal.any([signal,AbortSignal.timeout(16000)])
+  })
+  if(!response.ok)throw Error('Weather service unavailable')
+  const {hourly,timezone}=await response.json()
   if(!hourly?.time?.length||!hourly.is_day||!timezone)throw Error('Missing hourly readings')
   return {hourly,timezone}
 }
