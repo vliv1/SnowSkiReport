@@ -264,3 +264,39 @@ header{position:sticky;top:0;z-index:5;backdrop-filter:blur(18px)}
 .pulse .snow-radar h3{margin:7px 0 0}
 .pulse .radar-transport{gap:9px}
 @media(max-width:420px){.pulse .radar-transport{gap:5px}.pulse .snow-radar h3{font-size:19px}}
+
+.storm-deck{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(335px,1fr);gap:20px;margin-bottom:20px}
+.storm-tracker{background:radial-gradient(ellipse at 84% 0,#333766,transparent 68%),linear-gradient(135deg,#0c2942,#0a1427)}
+.storm-tracker .tag,.powder-alerts .tag{letter-spacing:.1em}
+.storm-overview{display:flex;flex-wrap:wrap;align-items:start;justify-content:space-between;gap:18px;margin:14px 0 19px}
+.storm-overview>div:first-child{flex:1;min-width:min(100%,255px)}
+.storm-totals{display:flex;justify-content:space-between;gap:16px;padding-top:7px}
+.storm-totals b,.storm-totals small{display:block}
+.storm-totals b{color:#99e6ff;font-variant-numeric:tabular-nums}
+.storm-totals>div:first-child b{color:#e1eaff}
+.storm-totals>div:last-child b{color:#c9baff}
+.storm-hours{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));height:95px;gap:4px;background:repeating-linear-gradient(0deg,#99c7f723 0 1px,transparent 1px 31px)}
+.storm-hours button{display:flex;flex-direction:column;justify-content:end;background:#85c5ff09;border-radius:6px}
+.storm-hours button[aria-pressed=true]{background:#a0e2ff25;box-shadow:inset 0 0 0 1px #99ecffcc}
+.storm-hours span{background:linear-gradient(#9cfaff,#6471ed);border-radius:5px}
+.storm-hours .dry{background:#557495}
+.storm-hours .missing{background:repeating-linear-gradient(90deg,#ffcb81 0 3px,transparent 3px 6px)}
+.storm-axis,.storm-detail,.storm-watch,.push-settings{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.storm-axis{justify-content:space-between;margin:6px 0}
+.storm-detail{flex-wrap:nowrap;margin:12px 0 8px;font-weight:600;color:#c1e9ff}
+.storm-detail svg{flex-shrink:0}
+.storm-tracker details{font-size:13px;margin:14px 0}
+.storm-tracker summary{cursor:pointer;color:#95dfff}
+.storm-tracker details p{margin-top:7px}
+.storm-watch,.push-settings{border-top:1px solid #c7dbff26;padding-top:15px;margin-top:15px}
+.storm-watch .location,.push-settings button{padding:8px 10px;font-size:13px}
+.storm-watch button[aria-pressed=true]{border-color:#79ddff;background:#153855}
+.powder-alerts{background:linear-gradient(145deg,#192744,#191833)}
+.powder-settings{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px}
+.powder-settings label{flex:1;min-width:125px}
+.powder-settings select{width:100%}
+.push-settings{justify-content:space-between}
+.push-settings button:disabled{opacity:.5;cursor:not-allowed}
+.push-settings p[role=status]{color:#ffe19a}
+@media(max-width:930px){.storm-deck{grid-template-columns:1fr}}
+@media(max-width:510px){.storm-overview{gap:6px}.storm-totals{width:100%}.storm-axis small{font-size:11px}.storm-deck .tag{font-size:11px}.storm-hours{gap:2px}}

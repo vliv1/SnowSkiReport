@@ -138,3 +138,18 @@ const SnowRadar = lazy(() => import('./SnowRadar'))
 export function RadarPanel({r}: {r: Resort}) {
   return <Suspense fallback="Loading snow radar…"><SnowRadar r={r}/></Suspense>
 }
+
+import type {StormFeed} from './storms'
+export function useStorms() {
+  return useQuery({
+    queryKey: ['storms'],
+    queryFn: async ({signal}):Promise<StormFeed> => {
+      const res = await fetch('/api/storms', {signal:AbortSignal.any([signal,AbortSignal.timeout(22000)])})
+      if (!res.ok) throw Error('Storm feed unavailable')
+      const data = await res.json()
+      if (!Number.isFinite(data?.hour) || !Number.isFinite(data.checked) || !data.mountains) throw Error('Invalid storm data')
+      return data
+    },
+    staleTime: 300000, refetchInterval: 300000, retry: 1,
+  })
+}

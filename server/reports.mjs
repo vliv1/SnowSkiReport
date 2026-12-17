@@ -1,3 +1,5 @@
+import {storms} from './storms.mjs'
+import {handlePush} from './push.mjs'
 import {endpoints, fetchReport, sources} from './providers.mjs'
 import {readHistory, saveReports, snapshot} from './storage.mjs'
 
@@ -29,6 +31,14 @@ function history(key) {
 }
 
 export async function reports(req, res, next) {
+  if (req.url === '/api/push') return handlePush(req,res)
+  if (req.url === '/api/storms') {
+    if (req.method !== 'GET') return res.writeHead(405, {Allow:'GET'}).end()
+    try {
+      const data = await storms()
+      return res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(data))
+    } catch {return res.writeHead(503).end()}
+  }
   const match = req.url?.match(/^\/api\/(reports|history)\/([a-z0-9]+)$/)
   if (!match) return next()
   const [, type, key] = match

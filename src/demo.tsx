@@ -49,3 +49,7 @@ export function Geographic(_props:MapProps){return <p>Geographic overlays are av
 export function useReport(_key:string):{data?:Report;pending:boolean}{return {pending:false}}
 export function PlanningWeather(_props:{r:Resort}){return <p>Use connected mode for ski windows and the seven-day forecast.</p>}
 export function RadarPanel(_props:{r:Resort}){return null}
+import type {StormFeed} from './storms'
+export function useStorms():{data?:StormFeed;dataUpdatedAt?:number;isPending:boolean;isError:boolean;isFetching:boolean;refetch:()=>void}{
+  return {isPending:false,isError:false,isFetching:false,refetch:()=>{}}
+}

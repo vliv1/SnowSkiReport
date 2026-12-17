@@ -8,7 +8,7 @@ const server = createServer((req,res)=>reports(req,res,async()=>{
   const file=req.url.split('?')[0]||'/'
   const path=file==='/'?'/index.html':file
   const type=mime[extname(path)]
-  if(!type||!/^\/(?:index\.html|(?:assets|photos|trails)\/[\w.-]+)$/.test(path))return res.writeHead(404).end()
+  if(!type||!/^\/(?:index\.html|powder-sw\.js|(?:assets|photos|trails)\/[\w.-]+)$/.test(path))return res.writeHead(404).end()
   try{
     const body=await readFile(new URL('../dist'+path,import.meta.url))
     res.writeHead(200,{'Content-Type':type}).end(body)

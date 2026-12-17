@@ -1,6 +1,10 @@
+import {StormTracker} from './StormTracker'
+import {PowderAlerts} from './PowderAlerts'
+import {powderRules,recordPowder} from './storms'
+import {usePowderPush} from './usePowderPush'
 import {useEffect,useState} from 'react'
 import {Bell,Activity} from 'lucide-react'
-import {legend,useForecasts,RadarPanel} from './features'
+import {legend,useForecasts,RadarPanel,useStorms} from './features'
 import {resorts,type Resort} from './resorts'
 import {empty,record,type Journal,type Rule} from './journal'
 import {Replay,clock} from './Replay'
@@ -20,6 +24,14 @@ export function usePulse(saved:string[]){
   const forecasts=useForecasts()
   const [journal,update]=useState(restore)
   const [temporary,warn]=useState(false)
+  const stormQuery=useStorms()
+  const rules=powderRules(saved,journal.rules)
+  const push=usePowderPush(rules,demo)
+  useEffect(()=>{
+    const feed=stormQuery.data
+    if(!feed || stormQuery.isError) return
+    update(book=>recordPowder(book,saved,feed,Date.now()))
+  },[saved,journal.rules,stormQuery.data,stormQuery.isError,stormQuery.dataUpdatedAt])
   const samples=resorts.flatMap((r,i)=>{
     const {data,updated,day}=forecasts[i]
     if(!data||!day||!updated)return []
@@ -34,12 +46,12 @@ export function usePulse(saved:string[]){
   },[journal])
   const events=journal.events.filter(e=>!saved.length||saved.includes(e.name))
   const unread=journal.events.filter(e=>e.alert&&e.at>journal.read)
-  return {journal,update,temporary,unread,events,forecasts}
+  return {journal,update,temporary,unread,events,forecasts,stormQuery,rules,push}
 }
 
-export function Pulse({store,saved,open}:{store:ReturnType<typeof usePulse>;saved:string[];open:(r:Resort)=>void}){
-  const {journal,update,temporary,unread,events,forecasts}=store
-  const [name,choose]=useState(saved[0]??resorts[0].name)
+export function Pulse({store,saved,open,add,initial}:{initial:string|null;add:(name:string)=>void;store:ReturnType<typeof usePulse>;saved:string[];open:(r:Resort)=>void}){
+  const {journal,update,temporary,unread,events,forecasts,stormQuery,rules,push}=store
+  const [name,choose]=useState(resorts.find(r=>r.name===initial)?.name??resorts.find(r=>r.name===saved[0])?.name??resorts[0].name)
   const [scope,filter]=useState(saved.length?'saved':'all')
   const resort=resorts.find(r=>r.name===name)??resorts[0]
   const status=forecasts[resorts.indexOf(resort)]
@@ -53,11 +65,15 @@ export function Pulse({store,saved,open}:{store:ReturnType<typeof usePulse>;save
       <div><div className="tag flex gap-2 items-center"><Activity size={18}/>{legend}</div>
       <h1>Mountain Pulse</h1>
       <p>Forecast changes saved on this device. Times shown in your time zone.</p></div>
-      <select value={resort.name} aria-label={demo?'Replay and alert resort':'Radar, replay and alert resort'} onChange={e=>choose(e.target.value)}>
+      <select value={resort.name} aria-label={demo?'Replay and alert resort':'Storm, radar, replay and alert resort'} onChange={e=>choose(e.target.value)}>
         {resorts.map(r=><option key={r.name}>{r.name}</option>)}
       </select>
     </div>
     {temporary&&<p role="alert">Storage unavailable. Changes last until reload.</p>}
+    {!demo && <div className="storm-deck">
+      <StormTracker resort={resort} saved={saved} choose={choose} query={stormQuery}/>
+      <PowderAlerts name={name} saved={saved.includes(name)} save={()=>add(name)} rule={rule} change={change} rules={rules} push={push}/>
+    </div>}
     <div className="grid lg:grid-cols-2 gap-5 items-start">
       <Replay key={name} resort={resort}/>
       {!demo && <RadarPanel key={'radar-'+name} r={resort}/>}
@@ -77,7 +93,7 @@ export function Pulse({store,saved,open}:{store:ReturnType<typeof usePulse>;save
           </label>
         </div>
         <label className="flex items-center gap-2"><input type="checkbox" checked={rule.quiet}
-          onChange={e=>change({quiet:e.target.checked})}/>Mute from 10 PM to 7 AM local time</label>
+          onChange={e=>change({quiet:e.target.checked})}/>Quiet hours · 10 PM–7 AM · Also applies to powder alerts</label>
         <small>{status.data?'Today’s forecast '+status.data.days[0].inches+'″ · Wind '+status.data.wind+' mph':
           status.pending?'Checking weather…':'Forecast unavailable'}</small>
         {demo&&<p>Demo readings are static. Alerts require new data.</p>}
@@ -92,10 +108,10 @@ export function Pulse({store,saved,open}:{store:ReturnType<typeof usePulse>;save
           </select>
         </div>
         {!!unread.length&&<button className="location my-2" onClick={()=>update(old=>({...old,read:Date.now()}))}>
-          Mark all {unread.length} alerts read</button>}
+          Mark {unread.length} {unread.length===1?'alert':'alerts'} read</button>}
         <small>Daily snow forecasts use each resort’s local date.</small>
         {!feed.length&&<p className="mt-5">{scope==='alerts'?'No threshold crossings recorded yet.':'No readings saved yet. Check your weather connection.'}</p>}
-        <div className="feed">{feed.map(e=><button key={e.name+e.at} className="block text-left w-full"
+        <div className="feed">{feed.map(e=><button key={e.name+e.at+e.text} className="block text-left w-full"
           onClick={()=>open(resorts.find(r=>r.name===e.name)!)}>
           <div className="flex justify-between gap-2 flex-wrap"><strong>{e.name}</strong>
           <small>{demo?'Sample':clock(e.at)}</small></div>

@@ -1,3 +1,4 @@
+import {deliverPowder} from './push.mjs'
 import {resorts} from '../src/resorts.ts'
 import {validHours} from '../src/journal.ts'
 import {endpoints, sources, fetchReport} from './providers.mjs'
@@ -93,11 +94,14 @@ export async function runCollection() {
     return false
   }
   try {
-    const result = await collect()
+    const [collection, push] = await Promise.allSettled([collect(),deliverPowder()])
+    if (push.status === 'rejected') console.warn('Powder alert check failed. Check push configuration and connectivity.')
+    if (collection.status === 'rejected') throw collection.reason
+    const result = collection.value
     console.log('New resort checks:', result.reports, 'New weather hours:', result.weather)
     if (result.missingHours) console.warn('Weather hours still missing:', result.missingHours)
     if (result.failed.length) console.warn('Collection incomplete:', result.failed.join(', '))
-    return result.failed.length === 0
+    return result.failed.length === 0 && push.status === 'fulfilled'
   } catch {
     console.error('Collection unavailable. Check DATABASE_URL and run npm run db:setup.')
     return false

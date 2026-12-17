@@ -66,7 +66,8 @@ function App() {
   const [saved, save] = useState<string[]>(() => {
     try { const value = JSON.parse(localStorage.getItem('mountains') || '[]'); return Array.isArray(value) ? value : [] } catch { return [] }
   })
-  const [page, navigate] = useState<'discover'|'planner'|'pulse'>('discover')
+  const initialPulse = new URLSearchParams(location.search).get('pulse')
+  const [page, navigate] = useState<'discover'|'planner'|'pulse'>(initialPulse!==null?'pulse':'discover')
   const pulse = usePulse(saved)
   const [mine, filter] = useState(false)
   const [query, search] = useState('')
@@ -89,12 +90,15 @@ function App() {
   }).sort((a,b)=>(b.score.trip??b.score.match)-(a.score.trip??a.score.match))
   const best=picks[0]
   const featured = list[index % list.length]
+  function saveMountains(next: string[]) {
+    save(next)
+    try { localStorage.setItem('mountains', JSON.stringify(next)) } catch { message('Changes will last until reload.') }
+  }
   function pin(r: Resort) {
     const active = saved.includes(r.name)
     return <button className="pin" aria-label={(active ? 'Remove ' : 'Save ') + r.name} aria-pressed={active} onClick={() => {
       const next = active ? saved.filter(n => n !== r.name) : [...saved, r.name]
-      save(next)
-      try { localStorage.setItem('mountains', JSON.stringify(next)) } catch { message('Changes will last until reload.') }
+      saveMountains(next)
     }}><Bookmark fill={active ? 'currentColor' : 'none'} /></button>
   }
   function nearby() {
@@ -119,7 +123,8 @@ function App() {
     </div></header>
     <main className="wrap">
       <p role="status">{notice}</p>
-      {page==='pulse'?<Pulse store={pulse} saved={saved} open={show}/> : page==='planner' ? <Planner point={point} nearby={nearby} open={show} saved={saved}/> : <>
+      {page==='pulse'?<Pulse store={pulse} saved={saved} open={show} initial={initialPulse}
+        add={name=>saveMountains([...new Set([...saved,name])])}/> : page==='planner' ? <Planner point={point} nearby={nearby} open={show} saved={saved}/> : <>
       <div className="flex justify-between items-center mb-4 gap-3 flex-wrap">
         <div className="tag">✦ &nbsp; {point ? 'Nearest first' : 'Mountain spotlight'}</div>
         <small>{legend} · Photos & illustrations</small></div>

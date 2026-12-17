@@ -11,17 +11,26 @@ async function checkDatabase() {
            has_table_privilege(to_regclass(name), 'SELECT') AS readable,
            has_table_privilege(to_regclass(name), 'INSERT') AS insertable,
            has_table_privilege(to_regclass(name), 'UPDATE') AS updatable
-    FROM (VALUES ('resort_reports'), ('resort_report_history'), ('resort_weather_hourly')) AS t(name)`
+    FROM (VALUES ('resort_reports'), ('resort_report_history'), ('resort_weather_hourly'),
+                 ('powder_identity'), ('powder_devices')) AS t(name)`
   console.log('PostgreSQL connection OK.')
   console.table(tables)
   if (tables.some(t => !t.found)) {
     console.error('Missing SlopeSync tables. Check the target database and run npm run db:setup.')
     return 2
   }
-  if (tables.some(t => !t.readable || !t.insertable || (t.name === 'resort_reports' && !t.updatable))) {
+  if (tables.some(t => !t.readable || (t.name !== 'powder_identity' && !t.insertable) ||
+      (['resort_reports','powder_devices'].includes(t.name) && !t.updatable))) {
     console.error('Missing read or write privileges.')
     return 2
   }
+  const [push] = await sql`SELECT EXISTS(SELECT 1 FROM powder_identity WHERE singleton) AS ready,
+    (SELECT count(*) FROM powder_devices WHERE rules <> '{}'::jsonb) AS devices`
+  if (!push.ready) {
+    console.error('Push identity missing. Run npm run db:setup.')
+    return 2
+  }
+  console.log('Push identity ready. Devices with active powder rules:', push.devices)
   const totals = await sql`
     SELECT 'Latest reports' AS source, count(*) AS rows, max(checked_at) AS latest FROM resort_reports
     UNION ALL

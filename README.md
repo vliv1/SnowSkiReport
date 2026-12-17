@@ -39,6 +39,24 @@ npm run dev
 
 The setup command creates missing tables in a transaction using `server/schema.sql`. It preserves existing records. You can also run that file in the Neon SQL editor. The check command reports permissions and counts without writing. For production, use `npm test`, `npm run build`, then `npm start`. Node serves dist and both APIs on PORT (default 3000). On Render, configure DATABASE_URL privately on the web service. Static hosting alone cannot run the collector or API.
 
+## Phases 12 and 13 · Powder Alerts and Storm Tracker
+
+Open **Pulse**, select a resort and choose **Add to My Mountains**. Saved mountains appear in order of forecast snowfall over the next 72 hours. Choose a six-hour bar to see snow, average temperature and peak wind. The radar remains a separate view of recent precipitation.
+
+- **Storm Tracker** uses one multi-location [Open-Meteo hourly forecast](https://open-meteo.com/en/docs) via `GET /api/storms`. Each snow reading describes the hour ending at its timestamp. The last complete hour separates recent modeled estimates from the 72-hour forecast beginning this hour. Times use the device time zone. A missing snow reading suppresses the affected totals and splits events. Two consecutive dry hours also separate events. The tracker estimates timing at the mountain, without predicting a storm's geographic path.
+- **Powder alerts** has separate thresholds for modeled snowfall during the previous 24 hours and forecast snow over the next 24 hours. Both default to Off. SlopeSync checks for a match on first activation and when data refreshes. Crossing the threshold produces one alert per channel until a known lower reading resets that threshold. Quiet hours use the device's local time and defer new matches until 7 AM if they still qualify. Removing a mountain stops its powder alerts. Existing daily forecast and wind alerts remain local.
+- **In-app alerts** work in the connected site without push permission. The browser checks every five minutes while active, with the server sharing upstream results for up to fifteen minutes. The feed, bookmarks and local rules belong to this browser and origin. The portable sample does not call these APIs.
+- **Enable browser push** is optional. On a supported browser over HTTPS or localhost, turn on at least one threshold and use the button to grant notification permission. The service worker opens the affected mountain in Pulse. Background checks only cover powder rules and run independently of the in-app feed. The delivery time depends on the collector, browser and push provider.
+
+### Deployment
+
+1. Run `npm ci` and `npm run db:setup` once for each target Neon database. Existing tables and existing Web Push keys are preserved. Use `npm run db:check` to verify. The Render service uses its existing private `DATABASE_URL`. Push the source, lockfile, `public/powder-sw.js` and workflow to main. Confirm the deployment serves `/api/storms` and `/powder-sw.js`.
+2. The Node service checks for alerts when collecting. For checks while Render sleeps, add **SLOPESYNC_DATABASE_URL** in [repository Actions secrets](https://github.com/vliv1/SnowSkiReport/settings/secrets/actions). Use a private Neon connection string for the same database. Prefer a dedicated collector role with SELECT on the five tables, INSERT and UPDATE on resort_reports, INSERT on both history tables and UPDATE and DELETE on powder_devices. Keep credentials out of the repo, chat and browser code.
+3. Open **Actions → Hourly snow collection → Run workflow** on main. The workflow runs at minute 13 of each hour when the secret is present. Scheduled runs skip collection without the secret. GitHub can delay or skip scheduled runs. After verifying the workflow, you may set `AUTO_COLLECT=false` on Render to rely on the scheduler alone.
+4. Enable push on the actual site on each device. The server accepts registration from the configured Render origin and local development origins. If the domain changes, update `site` in server/push.mjs. Web Push endpoints are restricted to supported browser services.
+
+Web Push stores the subscription, active powder rules, time zone and deduplication state in Neon. The VAPID key pair is kept in powder_identity. Only the public key is returned by `GET /api/push`. Use **Turn off browser push** before clearing site data to delete this device’s subscription. The collector also removes subscriptions when a push provider returns 404 or 410. No push messages are sent by automated tests.
+
 ## Phase 10 · Snow radar and daily forecasts
 
 Open a mountain and select **Snow radar** or choose a resort in **Pulse**. In Pulse, the radar follows the same resort as Mountain Replay and alerts. Drag to pan, zoom for regional context, press Play to step through the available frames, scrub to a specific time or select Latest to resume tracking the newest frame. The crosshair control returns to the resort.
@@ -55,7 +73,7 @@ Open a mountain and select **Snow radar** or choose a resort in **Pulse**. In Pu
 - `resort_reports` holds the newest parsed check per resort. `GET /api/reports/wisp` also refreshes this table on demand, with a ten-minute in-memory cache. `resort_report_history` saves the first successful scheduled or manual check for each resort and UTC hour. A check records when SlopeSync read the source. It does not mean the resort issued a new report. Unverified counts remain null. Missed trail checks cannot be reconstructed.
 - `resort_weather_hourly` stores the first available Open-Meteo model values by resort and UTC hour. One multi-location request fills gaps in the preceding 168 hours. Hourly snowfall is the preceding hour's modeled amount, stored in centimeters and converted to inches for display. There are no future hours or sample rows. Earlier data stays in Neon beyond the replay window. Monitor database usage as the archive grows.
 - `GET /api/history/wisp` returns up to 168 hours of weather and time-stamped report summaries. Substitute any resort key from `src/sources.json`. The endpoint is read-only and caches results for one minute. Open Pulse, select a resort, then choose a 24-hour period and press Play. Periods end at the indicated time in your time zone. Missing readings leave gaps and suppress the period total. Archived trail counts reflect the report available in that hour. Check current resort information separately.
-- Without Neon, the live report endpoint still works and Mountain Replay uses the most recent 24 hours directly from Open-Meteo. The same fallback can fill recent weather gaps. Personal settings and alerts remain in browser storage.
+- Without Neon, the live report endpoint still works and Mountain Replay uses the most recent 24 hours directly from Open-Meteo. The same fallback can fill recent weather gaps. In-app alerts remain available. Background push requires Neon.
 
 ## Phase 8 data notes
 
@@ -72,7 +90,7 @@ Discover shortcuts open Wisp, Whitetail and Liberty. Every resort profile includ
 
 Trip planner ranks one, three, five or seven full local days of forecast snowfall. Mountain Match weights snow, temperature and wind at 55/25/20. Trip Worthiness halves the match score at the preferred straight-line radius. No trail status contributes to either score.
 
-Pulse retains 150 changes in browser storage (pulse.v1, separate pulse.demo.v1 for samples). Initial readings establish a baseline. Set snow and wind alerts separately per resort. In-app badges update on threshold crossings with the app active. Quiet hours suppress alerts from 10 PM to 7 AM device time without suppressing the feed. Personal alert rules run on this device without cross-device sync.
+Pulse retains 150 changes in browser storage (pulse.v1, separate pulse.demo.v1 for samples). Initial readings establish a baseline. Set snow and wind alerts separately per resort. In-app badges update on threshold crossings with the app active. Quiet hours suppress alerts from 10 PM to 7 AM device time without suppressing the feed. Daily snow and wind alerts run on this device. Optional background powder alerts are described above.
 
 Feed timestamps are retrieval times. Replay weather timestamps indicate model hours. The seven-day archive and direct weather fallback are described above.
 

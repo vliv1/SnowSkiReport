@@ -30,3 +30,20 @@ CREATE TABLE IF NOT EXISTS resort_weather_hourly (
   PRIMARY KEY (resort_key, hour_at),
   CHECK (hour_at = date_trunc('hour', hour_at, 'UTC'))
 );
+
+-- One persistent Web Push identity shared by the web service and collector.
+CREATE TABLE IF NOT EXISTS powder_identity (
+  singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+  public_key text NOT NULL,
+  private_key text NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS powder_devices (
+  device text PRIMARY KEY,
+  subscription jsonb NOT NULL,
+  rules jsonb NOT NULL,
+  zone text NOT NULL,
+  notified jsonb NOT NULL DEFAULT '{}',
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  lease_until timestamptz
+);

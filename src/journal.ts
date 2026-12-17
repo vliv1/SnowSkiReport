@@ -1,8 +1,9 @@
+import type {Sent} from './storms'
 export interface Frame { at:number; snow:number; temp:number; wind:number }
 export interface Snapshot extends Frame { name:string; day:string }
-export interface Rule { snow:number; wind:number; quiet:boolean }
+export interface Rule { past?:number; upcoming?:number; snow:number; wind:number; quiet:boolean }
 export interface EventItem { name:string; at:number; text:string; alert:boolean }
-export interface Journal { latest:Record<string,Snapshot>; events:EventItem[]; rules:Record<string,Rule>; read:number }
+export interface Journal { powder?:Sent; latest:Record<string,Snapshot>; events:EventItem[]; rules:Record<string,Rule>; read:number }
 export const empty:Journal={latest:{},events:[],rules:{},read:0}
 
 export function record(book:Journal, samples:Snapshot[], hour:number){
