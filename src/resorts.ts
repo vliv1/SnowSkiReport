@@ -14,7 +14,7 @@ export const resorts: Resort[] = [
   { name: 'Timberline Mountain', region: 'West Virginia, USA', lat: 39.0425, lon: -79.399, snow: 7, temp: 22, hue: -25 },
   { name: 'Wintergreen Resort', region: 'Virginia, USA', lat: 37.93, lon: -78.942, snow: 3, temp: 32, hue: 30 },
 ]
-export function miles(r: Resort, p: GeolocationCoordinates) {
+export function miles(r: Resort, p: Pick<GeolocationCoordinates, 'latitude' | 'longitude'>) {
   const rad = Math.PI / 180
   const a = Math.sin((r.lat - p.latitude) * rad / 2) ** 2 +
     Math.cos(p.latitude * rad) * Math.cos(r.lat * rad) * Math.sin((r.lon - p.longitude) * rad / 2) ** 2

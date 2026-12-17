@@ -144,11 +144,11 @@ function App() {
           {[-1, 1].map(d => <button key={d} aria-label={d < 0 ? 'Previous mountain' : 'Next mountain'} onClick={() => select((index + d + list.length) % list.length)}>{d < 0 ? <ChevronLeft /> : <ChevronRight />}</button>)}</div>}
       </section>}
       {best&&<section className="recommend">
-        <div><div className="tag">{point?'Top trip':'Top weather match'} · {best.score.trip??best.score.match}/100</div>
+        <div><div className="tag">{point?'Top nearby weather match':'Top weather match'} · {best.score.trip??best.score.match}/100</div>
         <h3>{best.r.name}</h3>
         <p>{best.score.snow}″ forecast over {prefs.days} {prefs.days===1?'day':'days'} · {prefs.ideal}°F preferred · {point?miles(best.r,point)+' mi straight-line':'Based on your trip preferences'}</p></div>
         <button className="location" onClick={()=>show(best.r)}>View profile <ArrowUpRight/></button>
-        <button className="location" onClick={()=>navigate('planner')}>Edit preferences</button>
+        <button className="location" onClick={()=>navigate('planner')}>{legend.startsWith('Sample')?'Edit preferences':'Plan my weekend'}</button>
       </section>}
       <Shortcuts stars={stars} mine={mine} open={(r,id)=>{setInitial(id ?? '');show(r)}} />
       <div className="flex items-center justify-between mt-9 mb-5 flex-wrap gap-4">

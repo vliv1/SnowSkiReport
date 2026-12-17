@@ -1,7 +1,7 @@
-import {useState} from 'react'
-import {Radar, ArrowUpRight} from 'lucide-react'
+import {Suspense, useState, type ReactNode} from 'react'
+import {CalendarDays, Radar, ArrowUpRight} from 'lucide-react'
 import {resorts, miles, type Resort} from './resorts'
-import {legend, useForecasts} from './features'
+import {legend, useForecasts, WeekendPlanner} from './features'
 import {defaults, evaluate, type Preferences} from './scoring'
 
 const controls = [
@@ -23,7 +23,13 @@ export function loadPrefs(){
 }
 
 type Props={point?:GeolocationCoordinates; nearby:()=>void; open:(r:Resort)=>void; saved:string[]}
+export type WeekendProps = Props & {
+  prefs:Preferences; preferenceFields:ReactNode; onlySaved:boolean; limit:(saved:boolean)=>void
+}
+
 export function Planner({point,nearby,open,saved}:Props){
+  const demo=legend.includes('Sample')
+  const [weekend,setWeekend]=useState(!demo)
   const forecasts=useForecasts()
   const [prefs,set]=useState(loadPrefs)
   const [temporary,warn]=useState(false)
@@ -46,8 +52,22 @@ export function Planner({point,nearby,open,saved}:Props){
     .sort((a,b)=>(b.score?.[by]??-1)-(a.score?.[by]??-1))
   const max=Math.max(1,...ranked.flatMap(row=>row.score?.days.map(d=>d.inches)??[]))
   const compare=rows.filter(({r})=>selected.includes(r.name))
-  const demo=legend.includes('Sample')
+  const preferenceFields=<>
+      {controls.filter(([key])=>!weekend || (key!=='days' && key!=='radius')).map(([key,label,values,unit])=><label key={key}>{label}
+        <select value={prefs[key]} onChange={e=>change({...prefs,[key]:Number(e.target.value)})}>
+          {values.map(n=><option key={n} value={n}>{n}{key==='days'&&n===1?' day':unit}</option>)}
+        </select>
+      </label>)}
+  </>
   return <section className="planner">
+    {!demo && <div className="flex flex-wrap items-center gap-3 mb-5" role="group" aria-label="Trip planner view">
+      <button className="location" aria-pressed={weekend} onClick={()=>setWeekend(true)}><CalendarDays/>Weekend picks</button>
+      <button className="location" aria-pressed={!weekend} onClick={()=>setWeekend(false)}><Radar/>Powder Radar</button>
+    </div>}
+    {temporary&&<small>Preferences last until you reload.</small>}
+    {weekend ? <Suspense fallback={<p role="status">Loading weekend planner…</p>}>
+      <WeekendPlanner {...{point,nearby,open,saved,prefs,preferenceFields,onlySaved,limit}}/>
+    </Suspense> : <>
     <div className="panorama">
       <div className="tag flex items-center gap-2"><Radar size={18}/> Trip planner</div>
       <h1>Powder Radar</h1>
@@ -55,32 +75,27 @@ export function Planner({point,nearby,open,saved}:Props){
       <small>Daily totals include snow earlier today. Temperature and wind are current.</small>
     </div>
     <div className="settings grid grid-cols-2 md:grid-cols-5 gap-3">
-      {controls.map(([key,label,values,unit])=><label key={key}>{label}
-        <select value={prefs[key]} onChange={e=>change({...prefs,[key]:Number(e.target.value)})}>
-          {values.map(n=><option key={n} value={n}>{n}{key==='days'&&n===1?' day':unit}</option>)}
-        </select>
-      </label>)}
+      {preferenceFields}
     </div>
-    {temporary&&<small>Preferences last until you reload.</small>}
-    <details><summary>How Mountain Match and Trip Worthiness work</summary>
+    <details><summary>How Mountain Match and distance scores work</summary>
       <p>Mountain Match awards up to 55 points for reaching your snow goal, 25 for your ideal temperature and 20 for wind at or below your limit. Temperature points fall to zero at 20°F from ideal, wind points at 20 mph over your limit.</p>
-      <p>Trip Worthiness halves that score at your preferred radius and reaches zero at twice the radius. Distance is straight-line mileage. Scores exclude driving time, terrain, trail reports and operating status. Check the resort before leaving.</p>
+      <p>The Powder Radar distance score halves that score at your preferred radius and reaches zero at twice the radius. Distance is straight-line mileage. Scores exclude driving time, terrain, trail reports and operating status. Check the resort before leaving.</p>
       <button className="underline" onClick={()=>change(defaults)}>Reset preferences</button>
     </details>
     <div className="flex flex-wrap gap-3 items-center my-5">
       <select aria-label="Rank mountains by" value={by} onChange={e=>rank(e.target.value as typeof sort)}>
         <option value="snow">Most snow</option><option value="match">Mountain Match</option>
-        <option value="trip" disabled={!point}>Trip Worthiness</option>
+        <option value="trip" disabled={!point}>Distance fit</option>
       </select>
       <button className="location" aria-pressed={onlySaved} onClick={()=>limit(!onlySaved)}>My Mountains only {onlySaved?'✓':''}</button>
-      {!point&&<button className="location" onClick={nearby}>Use location for Trip Worthiness</button>}
+      {!point&&<button className="location" onClick={nearby}>Use location for distance scores</button>}
     </div>
     {compare.length>0&&<section className="compare">
       <div className="flex justify-between items-center"><h3>Compare mountains</h3>
         <button onClick={()=>pick([])}>Clear</button></div>
       {compare.length===1?<p>Choose another mountain below to compare.</p>:
         <div className="overflow-x-auto"><table><thead><tr><th>Metric</th>{compare.map(({r})=><th key={r.name}>{r.name}</th>)}</tr></thead>
-        <tbody>{['Snowfall','Temperature','Wind','Distance','Mountain Match','Trip Worthiness'].map((label,i)=>
+        <tbody>{['Snowfall','Temperature','Wind','Distance','Mountain Match','Distance fit'].map((label,i)=>
           <tr key={label}><th>{label}</th>{compare.map(({r,score,data,distance})=>
             <td key={r.name}>{[score&&score.snow+'″',data&&data.temp+'°F',data&&data.wind+' mph',
               distance!=null?distance+' mi':null,score?.match,score?.trip][i]??'—'}</td>)}</tr>)}</tbody></table></div>}
@@ -99,7 +114,7 @@ export function Planner({point,nearby,open,saved}:Props){
         <div className="scores">
           <div><b>{score.snow}″</b><small>Total</small></div>
           <div><b>{score.match}</b><small>Match</small></div>
-          <div><b>{score.trip??'—'}</b><small>Trip</small></div>
+          <div><b>{score.trip??'—'}</b><small>Distance fit</small></div>
         </div></>:<p className="md:col-span-2">{pending?'Checking forecast…':'Forecast unavailable · unranked'}</p>}
         <button className="location" aria-label={'Compare '+r.name} aria-pressed={checked}
           disabled={!checked&&selected.length>=3}
@@ -107,5 +122,6 @@ export function Planner({point,nearby,open,saved}:Props){
           {checked?'✓ Added':'+ Compare'}</button>
       </article>
     })}
+    </>}
   </section>
 }

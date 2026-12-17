@@ -6,7 +6,7 @@ SlopeSync combines a React frontend and a small Node service for resort reports.
 
 Use Node 22.18+ and npm. Run `npm install` with registry access, then `npm run dev` for connected mode. Run `npm run build` to type-check and bundle. Run `npm test` for local tests. These do not require a live database.
 
-Use `npm run demo` for sample mode or `npm run build:demo` to rebuild SlopeSync.html. Geolocation requires browser permission and typically HTTPS or localhost. File previews may restrict location or storage. Search works independently. Distances are straight-line miles. Coordinates stay in memory and sorting happens locally. The connected view requests weather and map data at the selected resort. Saved names are local to this browser and origin.
+Use `npm run demo` for sample mode or `npm run build:demo` to rebuild SlopeSync.html. Geolocation requires browser permission and typically HTTPS or localhost. File previews may restrict location or storage. Search works independently. Discover uses straight-line miles and sorts locally. Weekend picks can optionally send a starting point to a routing provider as described below. The connected view requests weather and map data at the selected resort. Saved names are local to this browser and origin.
 
 ## Architecture
 
@@ -38,6 +38,17 @@ npm run dev
 ```
 
 The setup command creates missing tables in a transaction using `server/schema.sql`. It preserves existing records. You can also run that file in the Neon SQL editor. The check command reports permissions and counts without writing. For production, use `npm test`, `npm run build`, then `npm start`. Node serves dist and both APIs on PORT (default 3000). On Render, configure DATABASE_URL privately on the web service. Static hosting alone cannot run the collector or API.
+
+## Phases 14 and 15 · Weekend picks and driving plans
+
+Open **Trip planner → Weekend picks**. The planner compares the remaining Saturday and Sunday ski windows in each resort’s local time. Select a day, limit results to My Mountains, or expand Preferences to set a snow goal, temperature, wind limit, maximum one-way drive and arrival buffer. Select a ranked mountain to see its itinerary. Powder Radar remains available for the original one-, three-, five- and seven-day comparisons. Its straight-line score is labeled Distance fit.
+
+- A single [Open-Meteo](https://open-meteo.com/en/docs) request gets hourly model data while the planner is open. The planner uses UTC instants for driving and converts them to local times for display. The 204-hour lookahead covers next Sunday after this weekend ends. The preceding 24 hours support same-day snow estimates. The seven-day profile is unchanged.
+- Weekend Trip Worthiness gives weather up to 40 points, snow during the 24 hours before skiing up to 20, open trail fraction up to 15, base depth up to 10 at 24 inches and shorter drive time up to 15. Missing factors are excluded from the denominator. Base ranges use the lower reading. Undated or expired reports are excluded. The latest known trail openings and base describe current reports only. Check resort operating hours and road conditions independently.
+- A ski window needs a weather score of at least 45. A current report with no open trails rules the resort out. With routing enabled the planner skips missing routes, trips beyond the selected maximum and departures in the past. It subtracts the rounded-up drive minutes plus your buffer from the start, showing departure in the origin time zone and arrival at the resort in local time.
+- The browser sends a submitted city or postal code to [Open-Meteo Geocoding](https://open-meteo.com/en/docs/geocoding-api) using GeoNames. Choosing a result or explicitly calculating drives from your location sends the city center or rounded device coordinates (0.01°) directly to [FOSSGIS](https://routing.openstreetmap.de/about.html), which logs requests. The location button by itself only enables local distance calculations. Clear origin removes the trip from the planner. No origin is saved to local storage or Neon.
+- [OSRM](https://project-osrm.org/docs/v5.24.0/api/) estimates drive times and distances in one table request for resorts within 1,000 straight-line miles. Show route fetches a road line on demand and uses MapLibre with OpenFreeMap tiles. Requests are serialized and spaced at least one second apart in the tab. This public service is for light personal use. Data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). [Fix the map](https://www.openstreetmap.org/fixthemap).
+- Travel estimates use resort map points. They do not include live traffic, snow delays or verified parking entrances. Opening [Google Maps directions](https://developers.google.com/maps/documentation/urls/get-started) passes the selected endpoints to Google. The offline demo retains the sample planner. No new secrets or database migration are required.
 
 ## Resort snow reports
 
@@ -100,7 +111,7 @@ Discover shortcuts open Wisp, Whitetail and Liberty. Every resort profile includ
 
 ## Phase 4 and 5
 
-Trip planner ranks one, three, five or seven full local days of forecast snowfall. Mountain Match weights snow, temperature and wind at 55/25/20. Trip Worthiness halves the match score at the preferred straight-line radius. No trail status contributes to either score.
+Trip planner ranks one, three, five or seven full local days of forecast snowfall. Mountain Match weights snow, temperature and wind at 55/25/20. Distance fit halves the match score at the preferred straight-line radius. Weekend picks use the separate Trip Worthiness score above.
 
 Pulse retains 150 changes in browser storage (pulse.v1, separate pulse.demo.v1 for samples). Initial readings establish a baseline. Set snow and wind alerts separately per resort. In-app badges update on threshold crossings with the app active. Quiet hours suppress alerts from 10 PM to 7 AM device time without suppressing the feed. Daily snow and wind alerts run on this device. Optional background powder alerts are described above.
 

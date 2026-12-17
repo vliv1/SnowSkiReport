@@ -1,0 +1,96 @@
+.weekend{--edge:1px solid #a1c5ff36;--card:#101e36;--muted:#b1c6e2}
+.weekend h2{font-size:clamp(30px,4vw,46px);margin:0}
+.trip-heading,.trip-inline,.trip-results,.trip-actions,.trip-window,.trip-fineprint,.trip-source{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.trip-heading,.trip-fineprint{justify-content:space-between}
+.trip-heading{margin:24px 0 16px}
+.trip-heading h3{font-size:24px;margin:0}
+.trip-inline .location,.trip-inline .primary{min-height:44px;padding:10px 14px}
+.trip-inline svg{flex-shrink:0}
+.trip-inline b{font-size:17px;letter-spacing:-.02em}
+.trip-origin{border:var(--edge);background:linear-gradient(120deg,#102940,#191e3a);padding:16px 20px;border-radius:18px}
+.trip-origin label{display:flex;flex:1;min-width:min(100%,255px);align-items:center;gap:8px;background:#09132ab8;padding:10px 12px}
+.trip-origin label svg{width:16px;color:#9addff}
+.trip-origin input{width:auto;flex:1;min-width:0;color:#fff}
+.trip-origin>small,.trip-list>small{display:block;margin-top:10px;line-height:1.55}
+.trip-results{margin-top:14px}
+.trip-results p{width:100%}
+.trip-options{margin:14px 0 18px}
+.trip-options summary svg{display:inline-block;vertical-align:-2px;margin:0 5px}
+.trip-options .settings{margin:12px 0;padding:18px;border:var(--edge);border-radius:15px;background:var(--card)}
+.trip-anchor{scroll-margin-top:118px}
+.trip-empty{background:var(--card);border:var(--edge);border-radius:20px;padding:32px 24px}
+.trip-empty button,.trip-results p button{color:#95dfff;text-decoration:underline}
+.trip-highlight{border:var(--edge);border-radius:22px;overflow:hidden;background:var(--card)}
+.weekend-hero{position:relative;isolation:isolate;min-height:350px;display:grid;gap:28px;align-items:center;grid-template-columns:minmax(0,1fr) auto;padding:clamp(22px,3.8vw,48px);background:#101e33}
+.weekend-hero>.landscape,.weekend-hero>canvas{z-index:-2}
+.weekend-hero:before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#091329ef 0%,transparent 80%),linear-gradient(98deg,#06122bef 8%,#13204390 64%,#30245559)}
+.trip-lead .tag{color:#a0e4ff;text-shadow:0 1px 3px #081226}
+.trip-lead h1{font-size:clamp(35px,5vw,65px);letter-spacing:-.05em;max-width:none;margin:13px 0}
+.trip-lead p{margin-top:8px;color:#e2eeff}
+.trip-window{font-size:clamp(15px,1.6vw,19px);letter-spacing:-.02em;font-weight:600}
+.trip-window span{color:#b8ecff}
+.trip-score{background:#111834d6;border:1px solid #d1c7ff62;padding:19px 24px;border-radius:20px;backdrop-filter:blur(15px);text-align:center}
+.trip-score b{display:block;font-size:50px;font-weight:650;letter-spacing:-.07em;color:#a3ebff}
+.trip-score small{letter-spacing:0;font-size:15px}
+.trip-score span{font-size:13px;color:#e2dcff}
+.trip-values{display:grid;grid-template-columns:repeat(3,1fr);max-width:680px}
+.trip-values>div+div{border-left:var(--edge);padding-left:clamp(10px,2vw,32px)}
+.trip-values dt,.trip-values small{color:#c8daf3;font-size:13px;display:block}
+.trip-values dd{font-size:clamp(23px,2.7vw,34px);font-weight:650;line-height:1.17;letter-spacing:-.045em;margin:6px 0;color:#f6fbff}
+.trip-values>div:first-child dd{color:#9de4ff}
+.trip-values>div:nth-child(2) dd{color:#d0bdff}
+.trip-actions{flex-direction:column;align-items:stretch;text-align:center;font-size:13px}
+.trip-fineprint{font-size:12px;color:var(--muted);padding:12px 22px}
+.trip-fineprint small{font-size:12px}
+.trip-schedule{border-top:var(--edge);padding:20px;background:linear-gradient(110deg,#102640,#211c41)}
+.trip-stops{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+.trip-stops div{border-left:2px solid #80dbff;padding-left:12px}
+.trip-stops div:last-child{border-color:#c3afff}
+.trip-stops b{display:block;font-size:clamp(17px,1.8vw,22px);margin-top:4px}
+.trip-schedule .trip-inline small{flex:1;min-width:min(100%,220px)}
+.drive-map{margin-top:16px}
+.trip-map{width:100%;height:clamp(270px,40vh,420px);border-radius:14px;overflow:hidden}
+.trip-map canvas{object-fit:fill}
+.trip-row{display:grid;grid-template-columns:1.35fr 1.55fr .8fr .8fr .8fr .85fr .55fr;align-items:center;width:100%;text-align:left;gap:10px;border-radius:14px;padding:14px 17px;font-size:14px;font-variant-numeric:tabular-nums}
+.trip-head{font-size:12px;letter-spacing:.02em;color:var(--muted);padding-block:4px}
+button.trip-row{background:#101c32;border:1px solid #acccff1a;margin:7px 0}
+button.trip-row:hover:enabled{border-color:#7fdcff88}
+.planner .trip-row:disabled{opacity:.78;color:#c3d2e7;filter:none}
+.trip-row .trip-name{font-size:16px;font-weight:600}
+.trip-date small{display:block}
+.trip-row>span:not(.trip-date)>small{display:none}
+.trip-points{display:flex;align-items:center;justify-content:space-between;gap:5px;color:var(--grade);font-weight:700;font-size:18px}
+.trip-explainer{margin:18px 0}
+.trip-source{gap:6px}
+@media(max-width:960px){
+  .trip-row{grid-template-columns:repeat(4,minmax(0,1fr)) auto;row-gap:12px}
+  .trip-row .trip-name{grid-column:1 / span 2}
+  .trip-date{grid-column:3 / -1;text-align:right}
+  .trip-head{display:none}
+  .trip-row>span:not(.trip-date)>small{display:block;font-size:11px}
+  .trip-stops{grid-template-columns:1fr 1fr}
+  .trip-values,.trip-actions{grid-column:1/-1}
+  .trip-actions{flex-direction:row;align-items:center}
+}
+@media(max-width:620px){
+  .trip-origin,.trip-schedule{padding:14px}
+  .trip-inline .location,.trip-inline .primary{font-size:13px;padding-inline:10px}
+  .trip-origin label{flex-basis:100%}
+  .weekend-hero{grid-template-columns:1fr;gap:18px;padding:19px 16px}
+  .trip-window{gap:6px}
+  .trip-window span{width:100%}
+  .trip-score{display:flex;gap:10px;align-items:baseline;padding:0;background:none;border:none;backdrop-filter:none}
+  .trip-score b{font-size:30px}
+  .trip-values>div{display:flex;flex-direction:column;justify-content:flex-end;min-width:0}
+  .trip-values dt,.trip-values small{font-size:12px}
+  .trip-values small{min-height:36px}
+  .trip-actions{justify-content:space-between}
+  .trip-actions .primary{padding:12px;font-size:13px}
+  .trip-row{padding:12px;gap:9px 5px;font-size:12px;grid-template-columns:1.15fr .9fr 1fr 1.1fr auto}
+  .trip-row .trip-name,.trip-points{font-size:15px}
+  .trip-row .trip-date small{font-size:11px}
+  .trip-points{align-items:start;flex-direction:column;gap:0}
+  .trip-points svg{display:none}
+  .trip-stops{gap:14px 8px}
+  .trip-stops b{font-size:16px}
+}

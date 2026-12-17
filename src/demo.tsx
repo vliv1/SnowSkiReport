@@ -55,3 +55,5 @@ import type {StormFeed} from './storms'
 export function useStorms():{data?:StormFeed;dataUpdatedAt?:number;isPending:boolean;isError:boolean;isFetching:boolean;refetch:()=>void}{
   return {isPending:false,isError:false,isFetching:false,refetch:()=>{}}
 }
+
+export function WeekendPlanner(_props:import('./Planner').WeekendProps){return null}

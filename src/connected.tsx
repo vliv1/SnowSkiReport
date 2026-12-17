@@ -110,7 +110,6 @@ export function DiscoveryMap(props:{list:Resort[];open:(r:Resort)=>void}){
 }
 
 import type {MapProps} from './trails'
-import type {Report} from './operations'
 import {operations} from './operations'
 import {pilots} from './trails'
 import {SkiOutlook} from './SkiOutlook'
@@ -118,26 +117,10 @@ const Overlay=lazy(()=>import('./TrailMap'))
 export function Geographic(props:MapProps){
   return <Suspense fallback="Loading trails…"><Overlay {...props}/></Suspense>
 }
-const hasReport = (key:string) => !['snow','ch2','ni'].includes(key)
-export function useReport(key:string){
-  const enabled=hasReport(key)
-  const q=useQuery({queryKey:['operations',key],enabled,queryFn:async({signal}):Promise<Report>=>{
-    const res=await fetch('/api/reports/'+key,{signal})
-    if(!res.ok)throw Error('Report unavailable')
-    return res.json()
-  },refetchInterval:600000,staleTime:600000,retry:1})
-  return {data:q.isError?undefined:q.data,pending:enabled&&q.isPending}
-}
+import {useReport, useSnow, type SnowData} from './useReports'
+export {useReport}
+export const WeekendPlanner = lazy(()=>import('./WeekendPlanner'))
 
-type SnowData = {
-  season: number | null
-  base: [number, number] | null
-  last24: number | null
-  published: number | null
-  checked: number
-  source: string
-  status: 'reported' | 'undated' | 'stale' | 'unavailable'
-}
 const snowTime = new Intl.DateTimeFormat('en-US', {
   month:'short', day:'numeric', year:'numeric', hour:'numeric', minute:'2-digit', timeZoneName:'short',
 })
@@ -156,17 +139,7 @@ function depth(value?:number | null | [number, number]) {
 }
 
 function useSnowReport(r:Resort) {
-  const {key, report} = pilots[r.name]
-  const enabled = hasReport(key)
-  const query = useQuery({
-    queryKey: ['resort-snow', key], enabled,
-    queryFn: async ({signal}):Promise<SnowData> => {
-      const response = await fetch('/api/snow/' + key, {signal})
-      if (!response.ok) throw Error('Snow report unavailable')
-      return response.json()
-    },
-    staleTime:600000, refetchInterval:600000, retry:1,
-  })
+  const {query,enabled,report} = useSnow(r)
   const data = query.isError ? undefined : query.data
   const note = !enabled ? 'Snow measurements unavailable for this resort'
     : data ? reportNote(data) : query.isPending ? 'Checking resort report…' : 'Couldn’t load the snow report'
