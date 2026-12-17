@@ -4,7 +4,8 @@ import {directorySnapshot, parseRequest, searchSnapshot, handleDirectory} from '
 import {activeResorts, batches, restoreAdditions, toResort} from './src/directory.ts'
 import {resorts} from './src/resorts.ts'
 import {parseStormModel} from './src/stormModel.ts'
-import {HOUR} from './src/storms.ts'
+import {HOUR, combineStorms, currentForecast, recordPowder} from './src/storms.ts'
+import {empty} from './src/journal.ts'
 
 const input = fields=>parseRequest(new URLSearchParams(fields))
 const search = (q,offset=0)=>searchSnapshot(input({q,offset}))
@@ -80,4 +81,33 @@ test('single saved mountain receives its own storm timeline, never another resor
   const feed=parseStormModel([point],now,[mountain])
   assert.equal(feed.mountains[mountain.name].upcoming,2)
   assert.throws(()=>parseStormModel([point],now,resorts))
+})
+
+test('cached featured storms stay visible without triggering alerts alongside fresh directory data',()=>{
+  const hour=Date.parse('2026-12-17T16:00Z')
+  const old={hour:hour-HOUR,checked:hour-15*60000,mountains:{Wisp:{past:5,upcoming:3}}}
+  const fresh={hour,checked:hour,mountains:{Killington:{past:2,upcoming:4}}}
+  const feed=combineStorms([old,fresh])
+  assert.equal(feed.mountains.Wisp.past,5)
+  assert.equal(currentForecast(feed.times.Wisp,hour),false)
+  assert.equal(currentForecast(feed.times.Killington,hour),true)
+  const rule={past:1,upcoming:1,quiet:false}
+  const book={...empty,rules:{Wisp:rule,Killington:rule},powder:{Wisp:['past']}}
+  const next=recordPowder(book,['Wisp','Killington'],feed,hour)
+  assert.deepEqual(next.events.map(e=>e.name),['Killington'])
+  assert.deepEqual(next.powder.Wisp,['past'])
+  assert.deepEqual(next.powder.Killington,['past','upcoming'])
+  assert.throws(()=>combineStorms([]))
+})
+
+test('one stale batch cannot suppress another resort’s current hour alert',()=>{
+  const hour=Date.parse('2026-12-17T16:00Z')
+  const now=hour+40*60000
+  const feed=combineStorms([
+    {hour,checked:hour,mountains:{A:{past:3,upcoming:1}}},
+    {hour,checked:now,mountains:{B:{past:3,upcoming:1}}},
+  ])
+  const rule={past:1,quiet:false}
+  const book={...empty,rules:{A:rule,B:rule}}
+  assert.deepEqual(recordPowder(book,['A','B'],feed,now).events.map(e=>e.name),['B'])
 })

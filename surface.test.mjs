@@ -63,7 +63,7 @@ test('freeze-thaw with no recent snow reads as firm / icy AM', () => {
 })
 
 test('cold and dry for a week reads as hardpack / groomed', () => {
-  const s = surface(series(72, () => ({temp: 18})), now)
+  const s = surface(series(168, () => ({temp: 18})), now)
   assert.equal(s.label, 'Hardpack / groomed')
   assert.equal(s.tone, 'ok')
   assert.equal(s.freshness.sinceHours, null)
@@ -87,4 +87,23 @@ test('freshness phrase scales from hours to days', () => {
 test('coverage reflects how much of the last 72 hours had readings', () => {
   assert.equal(surface(series(72), now).coverage, 1)
   assert.equal(surface(series(36), now).coverage, 0.5)
+})
+
+test('a single modeled day cannot imply three days of totals or a snow-free week', () => {
+  const s=surface(series(24),now)
+  assert.equal(s.freshness.phrase,'No snow in the last 24h')
+  assert.equal(s.freshness.last24,0)
+  assert.equal(s.freshness.last72,null)
+  assert.doesNotMatch(s.detail,/7 days|machine-groomed/)
+  assert.equal(surface(series(72),now).freshness.phrase,'No snow in the last 72h')
+})
+
+test('surface totals require distinct hours and exclude weather after the replay day', () => {
+  const rows=series(72,h=>h<12?{snow:1}:{})
+  const earlier=surface(rows,now-24*HOUR)
+  assert.equal(earlier.freshness.last24,0)
+  assert.equal(earlier.freshness.lastSnow,null)
+  const gap=[...rows.slice(0,-2),rows.at(-1),rows.at(-1)]
+  assert.equal(surface(gap,now).freshness.last24,null)
+  assert.equal(surface(rows.slice(0,-6),now).tone,'unknown')
 })

@@ -1,14 +1,14 @@
 import {useResorts} from './ActiveResorts'
 import {CloudSnow, RotateCw, Snowflake} from 'lucide-react'
 import {useState} from 'react'
-import {HOUR, inches, type Storm, type Interval} from './storms'
+import {HOUR, currentForecast, inches, type Storm, type Interval} from './storms'
 import {useStorms} from './features'
 import type {Resort} from './resorts'
 
 const time = (at:number) => new Date(at).toLocaleString('en-US',{weekday:'short',hour:'numeric'})
 const span = (block:Interval) => time(block.start) + ' – ' + time(block.end)
 
-function Timeline({storm}: {storm:Storm}) {
+function Timeline({storm,cached}: {storm:Storm;cached:boolean}) {
   const [selection, select] = useState<number>()
   const next = storm.systems[0]
   const initial = storm.blocks.find(b=>next && b.start<=next.start && b.end>next.start)
@@ -17,7 +17,7 @@ function Timeline({storm}: {storm:Storm}) {
   return <>
     <div className="storm-overview">
       <div>
-        <h3>{next ? next.start===storm.blocks[0].start ? 'Snow forecast this hour' :
+        <h3>{next ? !cached && next.start===storm.blocks[0].start ? 'Snow forecast this hour' :
           'Snow expected '+time(next.start) : storm.total===null ? 'Incomplete forecast' : 'No snow forecast'}</h3>
         {next ? <p>{inches(next.snow)} in the next snow event · Peak hour {time(next.peak!)} ·
           {next.end===storm.blocks.at(-1)?.end ? ' Continues to forecast limit' : ' Ends around '+time(next.end)}
@@ -55,25 +55,30 @@ export function StormTracker({resort, saved, choose, query}: {
 }) {
   const {data, isPending, isError, refetch, isFetching} = query
   const storm = data?.mountains[resort.name]
+  const now=Date.now()
+  const timing=data?.times?.[resort.name] ?? data
+  const cached=isError || !timing || !currentForecast(timing,now)
+  const total=(r:Resort)=>data && !isError && currentForecast(data.times?.[r.name] ?? data,now)
+    ? data.mountains[r.name]?.total ?? null : null
   const watch = useResorts().filter(r=>saved.includes(r.name)).sort((a,b)=>
-    (data?.mountains[b.name]?.total??-1)-(data?.mountains[a.name]?.total??-1))
+    (total(b)??-1)-(total(a)??-1))
   return <article className="storm-tracker">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="tag flex items-center gap-2"><CloudSnow size={19}/>Storm Tracker · {resort.name}</div>
       <button className="location" disabled={isFetching} onClick={()=>refetch()}><RotateCw/>{isFetching?'Updating…':'Refresh'}</button>
     </div>
-    {isPending ? <p role="status">Checking the next 72 hours…</p> : !storm ?
+    {isPending ? <p role="status">Checking the next 72 hours…</p> : !storm || !timing ?
       <p role="status">Storm data unavailable for this mountain. Try refreshing.</p> :
       <>
-        {(isError || Date.now()-data.checked>1800000) && <p role="status" className="text-amber-200">Cached forecast · Latest check unavailable</p>}
-        <Timeline key={resort.name} storm={storm}/>
+        {cached && <p role="status" className="text-amber-200">Cached forecast · Latest check unavailable</p>}
+        <Timeline key={resort.name} storm={storm} cached={cached}/>
         <small><a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a> · Modeled snowfall, including recent estimates.
-          Select a six-hour block for details. Times in your zone · Checked {new Date(data.checked).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}</small>
+          Select a six-hour block for details. Times in your zone · Checked {new Date(timing.checked).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</small>
       </>}
     {watch.length>0 && <div className="storm-watch">
       <small>My Mountains · Next 72h</small>
       {watch.map(r=><button className="location" key={r.name} aria-pressed={r===resort} onClick={()=>choose(r.name)}>
-        {r.name} · {inches(data?.mountains[r.name]?.total??null)}
+        {r.name} · {inches(total(r))}
       </button>)}
     </div>}
   </article>

@@ -125,14 +125,14 @@ async function loadSurface(key: string, signal: AbortSignal) {
 }
 export function SurfaceChip({r}: {r: Resort}) {
   const key = pilots[r.name]?.key ?? ''
-  const {data} = useQuery({
+  const {data,isError} = useQuery({
     queryKey: ['surface', key], enabled: !!key,
     queryFn: ({signal}) => loadSurface(key, signal),
     staleTime: 300000, refetchInterval: 900000, retry: 1,
   })
-  if (!data || data.tone === 'unknown') return null
+  if (isError || !data || data.tone === 'unknown') return null
   return <span className={'surface-chip surface-' + data.tone} title={data.detail}>
-    <Snowflake aria-hidden="true"/>{data.label}<small>{data.freshness.phrase}</small>
+    <Snowflake aria-hidden="true"/>Est. {data.label}<small>{data.freshness.phrase}</small>
   </span>
 }
 
@@ -224,7 +224,7 @@ export function RadarPanel({r}: {r: Resort}) {
   return <Suspense fallback="Loading snow radar…"><SnowRadar r={r}/></Suspense>
 }
 
-import type {StormFeed} from './storms'
+import {combineStorms, type StormFeed} from './storms'
 import {requestStorms} from './stormModel'
 import {batches} from './directory'
 
@@ -246,12 +246,7 @@ export function useStorms() {
       const results=await Promise.allSettled([
         featuredStorms(signal),...batches(added,25).map(group=>requestStorms(group,signal)),
       ])
-      const feeds=results.flatMap(r=>r.status==='fulfilled'?[r.value]:[])
-      if (!feeds.length) throw Error('Storm feed unavailable')
-      const hour=Math.max(...feeds.map(f=>f.hour))
-      const current=feeds.filter(f=>f.hour===hour)
-      return {hour,checked:Math.min(...current.map(f=>f.checked)),
-        mountains:Object.assign({},...current.map(f=>f.mountains))}
+      return combineStorms(results.flatMap(r=>r.status==='fulfilled'?[r.value]:[]))
     },
     staleTime: 300000, refetchInterval: 300000, retry: 1,
   })

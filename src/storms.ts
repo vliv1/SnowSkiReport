@@ -20,8 +20,31 @@ export interface Storm {
   past: number | null; upcoming: number | null; total: number | null
   blocks: Interval[]; systems: Interval[]
 }
-export interface StormFeed {
-  checked: number; hour: number; mountains: Record<string, Storm>
+type ForecastTime = {checked:number; hour:number}
+export interface StormFeed extends ForecastTime {
+  mountains: Record<string, Storm>
+  // The server may send a cached feed while directory requests succeed.
+  times?: Record<string,ForecastTime>
+}
+
+export function combineStorms(feeds:StormFeed[]):StormFeed {
+  if (!feeds.length) throw Error('Storm feed unavailable')
+  const newest=feeds.reduce((a,b)=>a.checked>=b.checked?a:b)
+  const mountains:StormFeed['mountains']={}
+  const times:Record<string,ForecastTime>={}
+  for (const feed of feeds) {
+    for (const [name,storm] of Object.entries(feed.mountains)) {
+      const {hour,checked}=feed.times?.[name] ?? feed
+      if (times[name]?.checked>=checked) continue
+      mountains[name]=storm
+      times[name]={hour,checked}
+    }
+  }
+  return {hour:newest.hour,checked:newest.checked,mountains,times}
+}
+
+export function currentForecast(time:ForecastTime,now:number) {
+  return time.hour===Math.floor(now/HOUR)*HOUR && now-time.checked<=1800000
 }
 
 export function inches(value: number | null) {
@@ -107,8 +130,13 @@ export function evaluatePowder(rules: PowderRules, previous: Sent, feed: StormFe
 }
 
 export function recordPowder(book: Journal, saved: string[], feed: StormFeed, now: number): Journal {
-  if (feed.hour !== Math.floor(now/HOUR)*HOUR || now-feed.checked > 1800000) return book
-  const {sent,hits} = evaluatePowder(powderRules(saved,book.rules),book.powder ?? {},feed,new Date(now).getHours())
+  if (!currentForecast(feed,now)) return book
+  // Keep a stale mountain's previous threshold state until fresh data
+  // arrives. It must neither trigger an alert nor clear a previous one.
+  const mountains=Object.fromEntries(Object.entries(feed.mountains)
+    .filter(([name])=>currentForecast(feed.times?.[name] ?? feed,now)))
+  const {sent,hits} = evaluatePowder(powderRules(saved,book.rules),book.powder ?? {},
+    {...feed,mountains},new Date(now).getHours())
   if (!hits.length && JSON.stringify(sent) === JSON.stringify(book.powder ?? {})) return book
   const events: EventItem[] = hits.map(({name,text}) => ({name,at:now,text:'Powder alert · '+text,alert:true}))
   return {...book,powder:sent,events:[...events,...book.events].slice(0,150)}

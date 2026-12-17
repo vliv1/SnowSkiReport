@@ -72,13 +72,16 @@ function Timeline({data}: {data: ReplayData}) {
   const active = periods.find(day => day.end === selected && day.frames.length) ??
     [...periods].reverse().find(day => day.frames.length)
   if (!active) return <p>No recent weather saved.</p>
-  const reading = surface(data.weather, data.asOf)
+  const reading = surface(data.weather, active.end)
   return <>
     <div className={'surface surface-' + reading.tone} role="status">
-      <span className="tag">Surface estimate</span>
+      <span className="tag">Surface estimate · {clock(active.end)}</span>
       <b>{reading.label}</b>
       <p>{reading.detail}</p>
-      <small>{reading.freshness.phrase} · {inches(reading.freshness.last24)} past 24h · {inches(reading.freshness.last72)} past 72h</small>
+      <small>{reading.freshness.phrase}
+        {reading.freshness.last24!==null && ' · '+inches(reading.freshness.last24)+' past 24h'}
+        {reading.freshness.last72!==null && ' · '+inches(reading.freshness.last72)+' past 72h'}
+      </small>
     </div>
     <small>{data.source === 'sample' ? 'Sample weather' :
       <><a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a> · Modeled weather</>}</small>
