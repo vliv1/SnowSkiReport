@@ -1,4 +1,5 @@
 import {deliverPowder} from './push.mjs'
+import {storms} from './storms.mjs'
 import {resorts} from '../src/resorts.ts'
 import {validHours} from '../src/journal.ts'
 import {endpoints, sources, fetchReport} from './providers.mjs'
@@ -94,7 +95,11 @@ export async function runCollection() {
     return false
   }
   try {
-    const [collection, push] = await Promise.allSettled([collect(),deliverPowder()])
+    // Refresh the storm feed from this hourly slot, which reaches Open-Meteo
+    // reliably, so the public endpoint serves a primed feed instead of each
+    // visitor driving the heavy request on a rate-limited shared host IP.
+    const [collection, feed, push] = await Promise.allSettled([collect(),storms(),deliverPowder()])
+    if (feed.status === 'rejected') console.warn('Storm feed refresh unavailable. The tracker will serve the last good feed if present.')
     if (push.status === 'rejected') console.warn('Powder alert check failed. Check push configuration and connectivity.')
     if (collection.status === 'rejected') throw collection.reason
     const result = collection.value
