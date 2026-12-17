@@ -62,7 +62,7 @@ export async function handleTrips(req,res) {
   const match=req.url.match(/^\/api\/trips(?:\/([A-F0-9]{12}))?$/)
   if(!match) return reply(404,null)
   const code=match[1], method=req.method
-  if(!(code?['GET','PUT','POST']:['POST']).includes(method)) return reply(405,null)
+  if(!(code?['GET','PUT','POST','DELETE']:['POST']).includes(method)) return reply(405,null)
   if(!allowed(req,method!=='GET')) return reply(429,null)
   let body
   if(method!=='GET'){
@@ -84,16 +84,25 @@ export async function handleTrips(req,res) {
     if(!code){
       const trip=await parseTrip(body)
       const id=randomBytes(6).toString('hex').toUpperCase()
+      // The creator keeps the secret; we store only its hash so they alone can delete.
+      const owner=typeof body.owner==='string'&&/^[a-f0-9]{64}$/.test(body.owner)
+        ? createHash('sha256').update(body.owner).digest('hex') : null
       const [,rows]=await sql.transaction([
         sql`DELETE FROM trip_polls WHERE expires_at<=now()`,
-        sql`INSERT INTO trip_polls(code,title,mountains,days,start_date,end_date,expires_at)
-           VALUES(${id},${trip.title},${JSON.stringify(trip.mountains)}::jsonb,${JSON.stringify(trip.days)}::jsonb,${trip.start},${trip.end},${trip.expires}) RETURNING *`
+        sql`INSERT INTO trip_polls(code,title,mountains,days,start_date,end_date,expires_at,owner)
+           VALUES(${id},${trip.title},${JSON.stringify(trip.mountains)}::jsonb,${JSON.stringify(trip.days)}::jsonb,${trip.start},${trip.end},${trip.expires},${owner}) RETURNING *`
       ])
       return reply(201,publicTrip(rows[0]))
     }
     const [poll]=await sql`SELECT * FROM trip_polls WHERE code=${code} AND expires_at>now()`
     if(!poll) return reply(404,null)
     if(method==='GET') return reply(200,publicTrip(poll))
+    if(method==='DELETE'){
+      check(typeof body?.token==='string' && /^[a-f0-9]{64}$/.test(body.token))
+      if(!poll.owner || createHash('sha256').update(body.token).digest('hex')!==poll.owner) return reply(403,null)
+      await sql`DELETE FROM trip_polls WHERE code=${code} AND owner=${poll.owner}`
+      return reply(200,{code,deleted:true})
+    }
     if(method==='POST'){
       const comment=parseComment(body)
       const [updated]=await sql`UPDATE trip_polls SET comments=comments || ${JSON.stringify([comment])}::jsonb

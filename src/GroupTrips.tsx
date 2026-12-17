@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react'
 import {useQuery,useQueryClient} from '@tanstack/react-query'
-import {Copy,Users} from 'lucide-react'
+import {Copy,Trash2,Users} from 'lucide-react'
 import {useResorts} from './ActiveResorts'
 import {toResort} from './directory'
 import sources from './sources.json'
@@ -8,6 +8,7 @@ import {combinations,dateText,today,readLocal,storeLocal,type Poll,type Vote,typ
 import {estimateFor,tripCost} from './costs'
 
 const recentKey='slope.group.recent'
+const ownerKey=(code:string)=>'slope.trip.owner.'+code
 const invite=()=>location.hash.slice(6).trim().toUpperCase()
 const valid=(code:string)=>/^[A-F0-9]{12}$/.test(code)
 const toggle=(list:string[],id:string)=>list.includes(id)?list.filter(x=>x!==id):[...list,id]
@@ -19,7 +20,8 @@ async function request(code='',body?:unknown,method=code?'PUT':'POST'):Promise<P
     method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
   }:{cache:'no-store'})
   if(!res.ok) throw new PollError(res.status,({
-    400:'Check the name, mountains and dates.',404:'This code is incorrect or the poll has expired.',
+    400:'Check the name, mountains and dates.',403:'Only the trip’s creator can delete it.',
+    404:'This code is incorrect or the poll has expired.',
     409:'This poll is full.',429:'Too many requests. Try again in a minute.'
   } as Record<number,string>)[res.status]??'Group trips are unavailable. Please retry.')
   return res.json()
@@ -44,7 +46,9 @@ function Create({join}:{join:(code:string)=>void}){
     setBusy(true)
     setError('')
     try{
-      const poll=await request('',{title,mountains,days,start,end})
+      const owner=Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('')
+      const poll=await request('',{title,mountains,days,start,end,owner})
+      storeLocal(ownerKey(poll.code),owner)
       client.setQueryData(['poll',poll.code],poll)
       join(poll.code)
     }catch(e){setError((e as Error).message)}
@@ -263,15 +267,36 @@ export default function GroupTrips({watch}:HubProps){
   const [input,type]=useState('')
   const recent=readLocal<string[]>(recentKey,[])
   const poll=useQuery({queryKey:['poll',code],enabled:!!code,queryFn:()=>request(code),refetchInterval:10000,retry:false})
+  const client=useQueryClient()
+  const owns=!!code&&!!readLocal<string>(ownerKey(code),'')
+  const [deleting,setDeleting]=useState(false)
+  const [deleteError,setDeleteError]=useState('')
   function join(id:string){
     history.replaceState(history.state,'',location.pathname+location.search+(id?'#trip='+id:''))
     setCode(id)
+  }
+  async function removeTrip(){
+    if(!window.confirm('Delete this group trip for everyone? This can’t be undone.')) return
+    setDeleting(true)
+    setDeleteError('')
+    try{
+      await request(code,{token:readLocal<string>(ownerKey(code),'')},'DELETE')
+      storeLocal(ownerKey(code),null)
+      storeLocal(recentKey,readLocal<string[]>(recentKey,[]).filter(c=>c!==code))
+      client.removeQueries({queryKey:['poll',code]})
+      join('')
+    }catch(e){setDeleteError((e as Error).message)}
+    finally{setDeleting(false)}
   }
   useEffect(()=>{
     if(poll.data&&!poll.error) storeLocal(recentKey,[code,...readLocal<string[]>(recentKey,[]).filter(c=>c!==code)].slice(0,6))
   },[code,poll.data,poll.error])
   if(code)return <>
-    <button className="location" onClick={()=>join('')}>← All group trips</button>
+    <div className="hub-line">
+      <button className="location" onClick={()=>join('')}>← All group trips</button>
+      {owns&&poll.data&&<button className="location" disabled={deleting} onClick={removeTrip}><Trash2/> {deleting?'Deleting…':'Delete trip'}</button>}
+    </div>
+    {deleteError&&<p role="alert">{deleteError}</p>}
     {poll.isPending&&<p>Opening trip…</p>}
     {poll.error&&<p role="alert">{poll.error.message} <button onClick={()=>poll.refetch()}>Retry</button></p>}
     {poll.data&&!(poll.error instanceof PollError&&poll.error.status===404)&&<Results key={code} poll={poll.data} watch={watch}/>}

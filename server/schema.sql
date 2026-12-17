@@ -85,3 +85,5 @@ CREATE TABLE IF NOT EXISTS trip_polls (
 ALTER TABLE trip_polls ADD COLUMN IF NOT EXISTS start_date text;
 ALTER TABLE trip_polls ADD COLUMN IF NOT EXISTS end_date text;
 ALTER TABLE trip_polls ADD COLUMN IF NOT EXISTS comments jsonb NOT NULL DEFAULT '[]';
+-- SHA-256 of the creator's secret, so only the browser that made the poll can delete it.
+ALTER TABLE trip_polls ADD COLUMN IF NOT EXISTS owner text;
