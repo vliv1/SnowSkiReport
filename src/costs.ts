@@ -1,0 +1,50 @@
+// Rough planning estimates in USD for the 2025–26 season. Real prices swing a
+// lot with the date, how far ahead you book, age and whether you hold a season
+// pass, and live Airbnb/lift pricing isn't available to pull in — so every
+// figure here is only a starting point and is editable in the planner.
+// lodging is a whole-group nightly rate for a cabin or vacation rental; lift
+// and rental are per person, per day.
+export interface CostEstimate {lodging: number; lift: number; rental: number}
+
+export const defaultEstimate: CostEstimate = {lodging: 220, lift: 95, rental: 50}
+
+const byResort: Record<string, CostEstimate> = {
+  'Whistler Blackcomb': {lodging: 380, lift: 185, rental: 60},
+  'Vail': {lodging: 400, lift: 200, rental: 60},
+  'Niseko United': {lodging: 300, lift: 80, rental: 45},
+  'Chamonix': {lodging: 240, lift: 80, rental: 40},
+  'Wisp Resort': {lodging: 220, lift: 95, rental: 48},
+  'Whitetail': {lodging: 200, lift: 100, rental: 50},
+  'Liberty Mountain': {lodging: 190, lift: 90, rental: 48},
+  'Snowshoe': {lodging: 260, lift: 110, rental: 55},
+  'Seven Springs': {lodging: 220, lift: 95, rental: 50},
+  'Timberline Mountain': {lodging: 200, lift: 89, rental: 48},
+  'Wintergreen Resort': {lodging: 230, lift: 95, rental: 50},
+}
+
+export function estimateFor(name: string): CostEstimate {
+  return byResort[name] ?? defaultEstimate
+}
+
+export interface CostInput {
+  people: number; nights: number; days: number
+  rental: boolean; lift: boolean
+  lodging: number; liftRate: number; rentalRate: number
+}
+export interface CostBreakdown {
+  lodgingTotal: number; lodgingPer: number
+  rentalPer: number; liftPer: number
+  perPerson: number; total: number
+}
+
+export function tripCost(input: CostInput): CostBreakdown {
+  const people = Math.max(1, input.people)
+  const nights = Math.max(0, input.nights)
+  const days = Math.max(0, input.days)
+  const lodgingTotal = input.lodging * nights
+  const lodgingPer = lodgingTotal / people
+  const rentalPer = input.rental ? input.rentalRate * days : 0
+  const liftPer = input.lift ? input.liftRate * days : 0
+  const perPerson = lodgingPer + rentalPer + liftPer
+  return {lodgingTotal, lodgingPer, rentalPer, liftPer, perPerson, total: perPerson * people}
+}

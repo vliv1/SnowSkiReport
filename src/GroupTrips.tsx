@@ -5,6 +5,7 @@ import {useResorts} from './ActiveResorts'
 import {toResort} from './directory'
 import sources from './sources.json'
 import {combinations,dateText,today,readLocal,storeLocal,type Poll,type Vote,type HubProps} from './tripTools'
+import {estimateFor,tripCost} from './costs'
 
 const recentKey='slope.group.recent'
 const invite=()=>location.hash.slice(6).trim().toUpperCase()
@@ -197,6 +198,66 @@ function Results({poll,watch}:Pick<HubProps,'watch'>&{poll:Poll}){
   </>
 }
 
+const money=(n:number)=>'$'+Math.round(n).toLocaleString()
+const clamp=(v:string,min:number,max:number)=>Math.max(min,Math.min(max,Math.round(+v||0)))
+
+function CostEstimator(){
+  const resorts=useResorts()
+  const [mountain,setMountain]=useState(resorts[0]?.name??'')
+  const [people,setPeople]=useState(4)
+  const [nights,setNights]=useState(2)
+  const [days,setDays]=useState(2)
+  const [rental,setRental]=useState(true)
+  const [lift,setLift]=useState(true)
+  const [rates,setRates]=useState(()=>estimateFor(resorts[0]?.name??''))
+  function chooseMountain(name:string){
+    setMountain(name)
+    setRates(estimateFor(name)) // refresh the estimates to the chosen resort
+  }
+  const cost=tripCost({people,nights,days,rental,lift,
+    lodging:rates.lodging,liftRate:rates.lift,rentalRate:rates.rental})
+  return <section className="hub-panel cost-estimator">
+    <div className="tag">Budget</div>
+    <h2>Trip cost estimate</h2>
+    <p>Rough per-person and group totals. These are estimates — live Airbnb and lift prices can’t be pulled in, so adjust each figure to match the listings and tickets you actually book. Food, travel and parking aren’t included.</p>
+    <div className="hub-line">
+      <label>Mountain<select value={mountain} onChange={e=>chooseMountain(e.target.value)}>
+        {resorts.map(r=><option key={r.name}>{r.name}</option>)}</select></label>
+      <label>People<input type="number" min={1} max={50} value={people} onChange={e=>setPeople(clamp(e.target.value,1,50))}/></label>
+      <label>Nights<input type="number" min={0} max={30} value={nights} onChange={e=>setNights(clamp(e.target.value,0,30))}/></label>
+      <label>Ski days<input type="number" min={0} max={30} value={days} onChange={e=>setDays(clamp(e.target.value,0,30))}/></label>
+    </div>
+    <h3>Which costs should we include?</h3>
+    <p>Tap to include. Each is shown as an average per person.</p>
+    <div className="hub-options">
+      <button aria-pressed={rental} onClick={()=>setRental(!rental)}>Renting skis or a snowboard · {money(rates.rental)}/day</button>
+      <button aria-pressed={lift} onClick={()=>setLift(!lift)}>Lift pass · {money(rates.lift)}/day</button>
+    </div>
+    <h3>Estimated prices · edit to match your trip</h3>
+    <div className="hub-line">
+      <label>Cabin / Airbnb per night<input type="number" min={0} max={5000} value={rates.lodging}
+        onChange={e=>setRates({...rates,lodging:clamp(e.target.value,0,5000)})}/></label>
+      {rental&&<label>Rental per person / day<input type="number" min={0} max={500} value={rates.rental}
+        onChange={e=>setRates({...rates,rental:clamp(e.target.value,0,500)})}/></label>}
+      {lift&&<label>Lift pass per person / day<input type="number" min={0} max={1000} value={rates.lift}
+        onChange={e=>setRates({...rates,lift:clamp(e.target.value,0,1000)})}/></label>}
+    </div>
+    <div className="cost-summary">
+      <div className="cost-head">
+        <div><small>Average per person</small><b>{money(cost.perPerson)}</b></div>
+        <div><small>Trip total · {people} {people===1?'person':'people'}</small><b>{money(cost.total)}</b></div>
+      </div>
+      <dl className="cost-lines">
+        <div><dt>Cabin / Airbnb · {nights} {nights===1?'night':'nights'}</dt>
+          <dd>{money(cost.lodgingTotal)} total · {money(cost.lodgingPer)}/person</dd></div>
+        {rental&&<div><dt>Gear rental · {days} {days===1?'day':'days'}</dt><dd>{money(cost.rentalPer)}/person</dd></div>}
+        {lift&&<div><dt>Lift pass · {days} {days===1?'day':'days'}</dt><dd>{money(cost.liftPer)}/person</dd></div>}
+      </dl>
+    </div>
+    <p>Lodging splits evenly across your group; rentals and lift passes are counted per person.</p>
+  </section>
+}
+
 export default function GroupTrips({watch}:HubProps){
   const [code,setCode]=useState(()=>location.hash.startsWith('#trip=')&&valid(invite())?invite():'')
   const [input,type]=useState('')
@@ -215,16 +276,19 @@ export default function GroupTrips({watch}:HubProps){
     {poll.error&&<p role="alert">{poll.error.message} <button onClick={()=>poll.refetch()}>Retry</button></p>}
     {poll.data&&!(poll.error instanceof PollError&&poll.error.status===404)&&<Results key={code} poll={poll.data} watch={watch}/>}
   </>
-  return <div className="hub-grid">
-    <Create join={join}/>
-    <section className="hub-panel">
-      <div className="tag">Already invited?</div><h2>Join a trip</h2>
-      <form onSubmit={e=>{e.preventDefault();if(valid(input)) join(input)}}>
-        <label>Invite code<input value={input} placeholder="12-character code" onChange={e=>type(e.target.value.trim().toUpperCase())}/></label>
-        <button className="primary" disabled={!valid(input)}><Users/> Join trip</button>
-      </form>
-      {recent.length>0&&<><h3>Recent trips on this device</h3>
-        <div className="hub-options">{recent.map(c=><button key={c} onClick={()=>join(c)}>{c}</button>)}</div></>}
-    </section>
-  </div>
+  return <>
+    <div className="hub-grid">
+      <Create join={join}/>
+      <section className="hub-panel">
+        <div className="tag">Already invited?</div><h2>Join a trip</h2>
+        <form onSubmit={e=>{e.preventDefault();if(valid(input)) join(input)}}>
+          <label>Invite code<input value={input} placeholder="12-character code" onChange={e=>type(e.target.value.trim().toUpperCase())}/></label>
+          <button className="primary" disabled={!valid(input)}><Users/> Join trip</button>
+        </form>
+        {recent.length>0&&<><h3>Recent trips on this device</h3>
+          <div className="hub-options">{recent.map(c=><button key={c} onClick={()=>join(c)}>{c}</button>)}</div></>}
+      </section>
+    </div>
+    <CostEstimator/>
+  </>
 }
