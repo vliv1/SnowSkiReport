@@ -1,6 +1,7 @@
 import {storms} from './storms.mjs'
 import {handlePush} from './push.mjs'
 import {endpoints, fetchReport, sources} from './providers.mjs'
+import {fetchSnow} from './snow.mjs'
 import {readHistory, saveReports, snapshot} from './storage.mjs'
 
 export {parseReport} from './providers.mjs'
@@ -39,14 +40,15 @@ export async function reports(req, res, next) {
       return res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(data))
     } catch {return res.writeHead(503).end()}
   }
-  const match = req.url?.match(/^\/api\/(reports|history)\/([a-z0-9]+)$/)
+  const match = req.url?.match(/^\/api\/(reports|history|snow)\/([a-z0-9]+)$/)
   if (!match) return next()
   const [, type, key] = match
   if (req.method !== 'GET') return res.writeHead(405, {Allow: 'GET'}).end()
-  if (!(type === 'reports' ? endpoints : mountains).has(key)) return res.writeHead(404).end()
+  if (!(type === 'history' ? mountains : endpoints).has(key)) return res.writeHead(404).end()
   let data = null
   try {
-    data = type === 'reports' ? await current(key) : await history(key)
+    if (type === 'snow') data = await fetchSnow(key)
+    else data = type === 'reports' ? await current(key) : await history(key)
   } catch {
     // Upstream errors may include private connection details.
   }

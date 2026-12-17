@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MountainSnow, Radar, Bookmark, Compass, LocateFixed, ArrowUpRight, Search, MapPin, X, ChevronLeft, ChevronRight } from 'lucide-react'
 import { resorts, miles, type Resort } from './resorts'
-import { Provider, Stats, legend, Forecast, ResortMap, DiscoveryMap, PlanningWeather, RadarPanel } from './features'
+import { Provider, Stats, legend, Forecast, ResortMap, DiscoveryMap, PlanningWeather, RadarPanel, SnowReport, BaseDepth } from './features'
 import { Scenery, Credits, Sky, Caption, type Reading, type LightingMode } from './Scenery'
 import { evaluate } from './scoring'
 import { loadPrefs } from './Planner'
@@ -31,6 +31,7 @@ function Details({ r, close, stars, initial, reading, bookmark }: {
       </div>
     </section>
     <div className="profile-body">
+    <SnowReport r={r}/>
     <div className="flex justify-between items-center flex-wrap gap-3">
       <Credits r={r}/>
       {reading?.sky.rise&&reading.sky.set&&<small>Sunrise {reading.sky.rise} · Sunset {reading.sky.set} · {reading.sky.clouds}% cloud cover</small>}
@@ -137,6 +138,7 @@ function App() {
           <Stats r={featured} />
           <div className="flex gap-3 mt-8"><button className="primary" onClick={() => show(featured)}>Explore mountain <ArrowUpRight /></button>{pin(featured)}</div>
         </div>
+        <BaseDepth r={featured}/>
         {list.length > 1 && <div className="slides flex items-center gap-2">
           <span className="mr-2">{index % list.length + 1} / {list.length}</span>
           {[-1, 1].map(d => <button key={d} aria-label={d < 0 ? 'Previous mountain' : 'Next mountain'} onClick={() => select((index + d + list.length) % list.length)}>{d < 0 ? <ChevronLeft /> : <ChevronRight />}</button>)}</div>}
@@ -159,7 +161,9 @@ function App() {
         {list.map(r => <article key={r.name} className="relative">
           <button className="block w-full text-left" onClick={() => show(r)}>
             <div className="relative h-40 overflow-hidden"><Scenery r={r} card/>
-              <div className="absolute bottom-4 left-5"><b>{r.name}</b><p>{r.region}{point && ' · ' + miles(r, point) + ' mi'}</p></div></div>
+              <div className="absolute bottom-4 left-5"><b>{r.name}</b><p>{r.region}{point && ' · ' + miles(r, point) + ' mi'}</p></div>
+              <BaseDepth r={r}/>
+            </div>
             <Stats r={r} /></button>{pin(r)}</article>)}
       </div>
       <details className="mt-6"><summary>Photography credits</summary>

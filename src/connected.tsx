@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactNode } from 'react'
-import { Snowflake, Wind, Thermometer } from 'lucide-react'
+import { Snowflake, Wind, Thermometer, MountainSnow, ArrowUpRight, Layers } from 'lucide-react'
 import { weather } from './weather'
 import { resorts, type Resort } from './resorts'
 import { QueryClient, QueryClientProvider, useQuery, useQueries } from '@tanstack/react-query'
@@ -32,7 +32,7 @@ export function Stats({ r }: { r: Resort }) {
     {q.isPending ? 'Checking mountain weather…' : 'Weather unavailable'}
   </small></div>
   return <div className="stats flex items-center flex-wrap gap-4">
-    <span><Snowflake />{q.data.days[0].inches}″ <small>today</small></span>
+    <span><Snowflake />{q.data.days[0].inches}″ <small>forecast today</small></span>
     <span><Thermometer />{q.data.temp}°F</span>
     <span><Wind />{q.data.wind} mph</span>
     {q.isError && <small>Cached · refresh failed</small>}
@@ -118,8 +118,9 @@ const Overlay=lazy(()=>import('./TrailMap'))
 export function Geographic(props:MapProps){
   return <Suspense fallback="Loading trails…"><Overlay {...props}/></Suspense>
 }
+const hasReport = (key:string) => !['snow','ch2','ni'].includes(key)
 export function useReport(key:string){
-  const enabled=!['snow','ch2','ni'].includes(key)
+  const enabled=hasReport(key)
   const q=useQuery({queryKey:['operations',key],enabled,queryFn:async({signal}):Promise<Report>=>{
     const res=await fetch('/api/reports/'+key,{signal})
     if(!res.ok)throw Error('Report unavailable')
@@ -127,6 +128,79 @@ export function useReport(key:string){
   },refetchInterval:600000,staleTime:600000,retry:1})
   return {data:q.isError?undefined:q.data,pending:enabled&&q.isPending}
 }
+
+type SnowData = {
+  season: number | null
+  base: [number, number] | null
+  last24: number | null
+  published: number | null
+  checked: number
+  source: string
+  status: 'reported' | 'undated' | 'stale' | 'unavailable'
+}
+const snowTime = new Intl.DateTimeFormat('en-US', {
+  month:'short', day:'numeric', year:'numeric', hour:'numeric', minute:'2-digit', timeZoneName:'short',
+})
+
+function reportNote(data:SnowData) {
+  if (data.status === 'undated') return 'Undated report · Checked ' + snowTime.format(data.checked)
+  if (data.status === 'stale') return 'Outdated report · ' + snowTime.format(data.published!)
+  if (data.status === 'reported') return 'Reported ' + snowTime.format(data.published!)
+  return 'No recent snow measurements available'
+}
+
+function depth(value?:number | null | [number, number]) {
+  if (value == null) return <span aria-label="Not reported">—</span>
+  if (typeof value === 'number') return value + '″'
+  return (value[0] === value[1] ? value[0] : value.join('–')) + '″'
+}
+
+function useSnowReport(r:Resort) {
+  const {key, report} = pilots[r.name]
+  const enabled = hasReport(key)
+  const query = useQuery({
+    queryKey: ['resort-snow', key], enabled,
+    queryFn: async ({signal}):Promise<SnowData> => {
+      const response = await fetch('/api/snow/' + key, {signal})
+      if (!response.ok) throw Error('Snow report unavailable')
+      return response.json()
+    },
+    staleTime:600000, refetchInterval:600000, retry:1,
+  })
+  const data = query.isError ? undefined : query.data
+  const note = !enabled ? 'Snow measurements unavailable for this resort'
+    : data ? reportNote(data) : query.isPending ? 'Checking resort report…' : 'Couldn’t load the snow report'
+  return {data, note, pending:enabled && query.isPending, source:data?.source ?? report}
+}
+
+export function BaseDepth({r}:{r:Resort}) {
+  const {data, note, pending} = useSnowReport(r)
+  const undated = data?.status === 'undated' && data.base !== null
+  return <span className="base-depth" title={note} data-available={!!data?.base}>
+    <Layers aria-hidden="true"/>Base depth
+    <span>{pending ? '…' : depth(data?.base)}</span>
+    {undated && <small>Undated</small>}
+  </span>
+}
+
+export function SnowReport({r}:{r:Resort}) {
+  const {data, note, source} = useSnowReport(r)
+  return <section className="resort-snow" aria-label={'Snow report for ' + r.name}>
+    <div>
+      <div className="tag flex gap-2 items-center"><MountainSnow size={17} aria-hidden="true"/>Snow report</div>
+      <a href={source} target="_blank" rel="noreferrer">
+        {r.name}<ArrowUpRight size={16} aria-hidden="true"/>
+      </a>
+      <small role="status" className={data?.status === 'undated' ? 'text-amber-200' : ''}>{note}</small>
+    </div>
+    <dl>
+      <div><dt>Season snowfall</dt><dd>{depth(data?.season)}</dd></div>
+      <div><dt>Base depth</dt><dd>{depth(data?.base)}</dd></div>
+      <div><dt>Last 24 hours</dt><dd>{depth(data?.last24)}</dd></div>
+    </dl>
+  </section>
+}
+
 export function PlanningWeather({r}:{r:Resort}){
   const {data}=useReport(pilots[r.name].key)
   const forecast=useWeather(r)

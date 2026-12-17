@@ -39,6 +39,18 @@ npm run dev
 
 The setup command creates missing tables in a transaction using `server/schema.sql`. It preserves existing records. You can also run that file in the Neon SQL editor. The check command reports permissions and counts without writing. For production, use `npm test`, `npm run build`, then `npm start`. Node serves dist and both APIs on PORT (default 3000). On Render, configure DATABASE_URL privately on the web service. Static hosting alone cannot run the collector or API.
 
+## Resort snow reports
+
+Open a mountain profile or choose a resort in Mountain Pulse. The Snow Report shows the resort’s season-to-date snowfall, base depth (a single reading or a low–high range) and snowfall over its last 24-hour reporting period, all in inches. Click the resort name to check the source. Base depth describes snow on the ground and can differ from cumulative snowfall. Storm Tracker and the daily forecast use separate weather models.
+
+Discover and My Mountains show base depth on each resort card and the featured mountain. Connected mode requests `GET /api/snow/:key` for each displayed resort with a supported report. Cards, profiles and Mountain Pulse share a cached result per resort and refresh every ten minutes while active. The server shares page requests with trail reports where possible. It needs no additional keys, database tables or scheduled jobs.
+
+- Wisp and Wintergreen use the resort’s mountain report. Timberline Mountain publishes a low and high base reading and recent snowfall. Its report is marked undated and shows when SlopeSync checked it.
+- Vail, Whistler Blackcomb, Whitetail, Liberty Mountain and Seven Springs use their dedicated snow and weather pages. SlopeSync respects the visibility settings for the report and individual measurements.
+- Snowshoe, Chamonix and Niseko United have no automated snow report in this version.
+
+The server withholds readings from dated reports older than 48 hours or more than five minutes in the future. Missing, hidden or outdated values appear as a dash. An explicit zero remains 0″. The trail status freshness checks run separately. The offline demo omits this panel.
+
 ## Phases 12 and 13 · Powder Alerts and Storm Tracker
 
 Open **Pulse**, select a resort and choose **Add to My Mountains**. Saved mountains appear in order of forecast snowfall over the next 72 hours. Choose a six-hour bar to see snow, average temperature and peak wind. The radar remains a separate view of recent precipitation.

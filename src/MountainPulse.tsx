@@ -4,7 +4,7 @@ import {powderRules,recordPowder} from './storms'
 import {usePowderPush} from './usePowderPush'
 import {useEffect,useState} from 'react'
 import {Bell,Activity} from 'lucide-react'
-import {legend,useForecasts,RadarPanel,useStorms} from './features'
+import {legend,useForecasts,RadarPanel,useStorms,SnowReport} from './features'
 import {resorts,type Resort} from './resorts'
 import {empty,record,type Journal,type Rule} from './journal'
 import {Replay,clock} from './Replay'
@@ -65,11 +65,12 @@ export function Pulse({store,saved,open,add,initial}:{initial:string|null;add:(n
       <div><div className="tag flex gap-2 items-center"><Activity size={18}/>{legend}</div>
       <h1>Mountain Pulse</h1>
       <p>Forecast changes saved on this device. Times shown in your time zone.</p></div>
-      <select value={resort.name} aria-label={demo?'Replay and alert resort':'Storm, radar, replay and alert resort'} onChange={e=>choose(e.target.value)}>
+      <select value={resort.name} aria-label={demo?'Replay and alert resort':'Snow report, storm, radar, replay and alert resort'} onChange={e=>choose(e.target.value)}>
         {resorts.map(r=><option key={r.name}>{r.name}</option>)}
       </select>
     </div>
     {temporary&&<p role="alert">Storage unavailable. Changes last until reload.</p>}
+    <SnowReport r={resort}/>
     {!demo && <div className="storm-deck">
       <StormTracker resort={resort} saved={saved} choose={choose} query={stormQuery}/>
       <PowderAlerts name={name} saved={saved.includes(name)} save={()=>add(name)} rule={rule} change={change} rules={rules} push={push}/>
