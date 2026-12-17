@@ -47,3 +47,20 @@ CREATE TABLE IF NOT EXISTS powder_devices (
   updated_at timestamptz NOT NULL DEFAULT now(),
   lease_until timestamptz
 );
+
+-- Shared ski area directory. Personal bookmarks stay in the browser.
+CREATE TABLE IF NOT EXISTS resorts (
+  id text PRIMARY KEY CHECK (id ~ '^[a-z0-9]{1,40}$'),
+  name text NOT NULL,
+  region text NOT NULL,
+  country text,
+  lat double precision NOT NULL CHECK (lat BETWEEN -90 AND 90),
+  lon double precision NOT NULL CHECK (lon BETWEEN -180 AND 180),
+  elevation integer,
+  priority integer,
+  search_text text NOT NULL,
+  sort_name text NOT NULL,
+  source text NOT NULL,
+  source_date date NOT NULL,
+  active boolean NOT NULL DEFAULT true
+);

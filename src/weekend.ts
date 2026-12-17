@@ -1,3 +1,4 @@
+import {batches} from './directory.ts'
 import {skiCandidates, skiThresholds, type Hourly, type SkiWindow} from './forecastTools.ts'
 import type {Resort} from './resorts'
 import type {Drive} from './drives'
@@ -65,7 +66,14 @@ export function parseWeekend(payload:Model[], list:Resort[]):WeekendForecasts {
   return forecasts
 }
 
-export async function weekendForecasts(list:Resort[], signal:AbortSignal) {
+export async function weekendForecasts(list:Resort[], signal:AbortSignal):Promise<WeekendForecasts> {
+  const results=await Promise.allSettled(batches(list,25).map(group=>weekendBatch(group,signal)))
+  const good=results.flatMap(r=>r.status==='fulfilled'?[r.value]:[])
+  if (!good.length) throw Error('Weekend forecast unavailable')
+  return Object.assign({},...good)
+}
+
+async function weekendBatch(list:Resort[],signal:AbortSignal) {
   // Include the day before a same-day ski window and next Sunday if this
   // Sunday's ski hours have passed. The resort profile stays at seven days.
   const params = new URLSearchParams({
@@ -78,7 +86,8 @@ export async function weekendForecasts(list:Resort[], signal:AbortSignal) {
     signal:AbortSignal.any([signal,AbortSignal.timeout(18000)]),
   })
   if (!response.ok) throw Error('Weekend forecast unavailable')
-  return parseWeekend(await response.json(),list)
+  const payload=await response.json()
+  return parseWeekend(Array.isArray(payload)?payload:[payload],list)
 }
 
 // Each reading ends at its timestamp. Snow after the window starts

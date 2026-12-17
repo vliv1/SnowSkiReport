@@ -13,7 +13,8 @@
     "test": "node --test *.test.mjs",
     "db:check": "node --env-file-if-exists=.env server/check-db.mjs",
     "db:setup": "node --env-file-if-exists=.env server/setup-db.mjs",
-    "collect": "node --env-file-if-exists=.env server/collect.mjs"
+    "collect": "node --env-file-if-exists=.env server/collect.mjs",
+    "directory:import": "node scripts/import-resorts.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",

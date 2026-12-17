@@ -1,9 +1,11 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useMemo, useRef, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
-import { MountainSnow, Radar, Bookmark, Compass, LocateFixed, ArrowUpRight, Search, MapPin, X, ChevronLeft, ChevronRight } from 'lucide-react'
-import { resorts, miles, type Resort } from './resorts'
-import { Provider, Stats, legend, Forecast, ResortMap, DiscoveryMap, PlanningWeather, RadarPanel, SnowReport, BaseDepth } from './features'
-import { Scenery, Credits, Sky, Caption, type Reading, type LightingMode } from './Scenery'
+import { MountainSnow, Radar, Bookmark, Compass, LocateFixed, ArrowUpRight, Search, MapPin, Globe2, Plus, X, ChevronLeft, ChevronRight } from 'lucide-react'
+import {miles, resorts as featuredResorts, type Resort} from './resorts'
+import {ActiveResorts} from './ActiveResorts'
+import {restoreAdditions, type DirectoryState} from './directory'
+import { Provider, Stats, legend, Forecast, ResortMap, DiscoveryMap, PlanningWeather, RadarPanel, SnowReport, BaseDepth, useDirectory, WorldResults, useDetailWeather } from './features'
+import { Scenery, Credits, Sky, Caption, type LightingMode } from './Scenery'
 import { evaluate } from './scoring'
 import { loadPrefs } from './Planner'
 import { Shortcuts, Trails, useStars } from './TrailExplorer'
@@ -11,11 +13,25 @@ import { pilots } from './trails'
 import { Planner } from './Planner'
 import { Pulse, usePulse } from './MountainPulse'
 import './style.css'
+import './directory.css'
 
-function Details({ r, close, stars, initial, reading, bookmark }: {
-  reading?:Reading; bookmark:React.ReactNode
+const demo = legend.startsWith('Sample')
+const addedKey = 'slopesync.added.v1'
+
+function DirectoryCredit(){
+  return <small className="directory-credit">
+    Data from <a href="https://openskidata.org/">OpenSkiData</a> / <a href="https://openskimap.org/">OpenSkiMap.org</a>,{' '}
+    <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>),{' '}
+    <a href="https://skimap.org/">Skimap.org</a>, <a href="https://whosonfirst.org/">Who's On First</a>,{' '}
+    <a href="https://mapterhorn.com/">© Mapterhorn</a> · <a href="/ski-areas.json" download>Directory data</a>
+  </small>
+}
+
+function Details({ r, close, stars, initial, bookmark }: {
+  bookmark:React.ReactNode
   r: Resort; close: () => void; stars: ReturnType<typeof useStars>; initial?: string
 }) {
+  const reading=useDetailWeather(r)
   const [lighting,setLighting]=useState<LightingMode>('Auto')
   const [mode,setMode]=useState("Auto")
   const [panel, setPanel] = useState<'weather'|'radar'|'trails'>(initial === undefined ? 'weather' : 'trails')
@@ -27,7 +43,7 @@ function Details({ r, close, stars, initial, reading, bookmark }: {
       <Scenery r={r}/><Sky reading={reading} mode={mode} lighting={lighting}/>
       <div className="relative">
         <Caption reading={reading} mode={mode} lighting={lighting}/>
-        <h1>{r.name}</h1><p>{r.region}</p><Stats r={r}/>
+        <h1 className={r.name.length>24?'long-name':''}>{r.name}</h1><p>{r.region}</p><Stats r={r}/>
       </div>
     </section>
     <div className="profile-body">
@@ -50,28 +66,47 @@ function Details({ r, close, stars, initial, reading, bookmark }: {
     </div>
     {(lighting==='Night'||(lighting==='Auto'&&reading?.sky.light==='Night'))&&
       <small>Illustrative slope lights · Check resort hours for night skiing.</small>}
-    {pilots[r.name] && <div className="flex flex-wrap gap-2 my-4">
+    <div className="flex flex-wrap gap-2 my-4">
       <button className="location" aria-pressed={panel==='weather'} onClick={()=>setPanel('weather')}>Weather & map</button>
       {!legend.startsWith('Sample') && <button className="location" aria-pressed={panel==='radar'} onClick={()=>setPanel('radar')}><Radar/>Snow radar</button>}
-      <button className="location" aria-pressed={panel==='trails'} onClick={()=>setPanel('trails')}>Trails & live</button>
-    </div>}
+      {pilots[r.name] && <button className="location" aria-pressed={panel==='trails'} onClick={()=>setPanel('trails')}>Trails & live</button>}
+    </div>
     {panel==='radar' && <RadarPanel r={r}/>}
     {panel==='trails' && <Trails name={r.name} stars={stars} initial={initial ?? ''} />}
     {panel==='weather' && <PlanningWeather r={r}/>}
     {panel==='weather' && <div className="profile-grid"><section><Forecast r={r}/></section>
       <section><h3>Resort location</h3><ResortMap r={r}/></section></div>}
+    {r.id && <DirectoryCredit/>}
     </div>
   </dialog>
 }
 function App() {
-  const [saved, save] = useState<string[]>(() => {
-    try { const value = JSON.parse(localStorage.getItem('mountains') || '[]'); return Array.isArray(value) ? value : [] } catch { return [] }
+  const [additions,setAdditions] = useState<Resort[]>(()=>{
+    try {return demo?[]:restoreAdditions(localStorage.getItem(addedKey))} catch {return []}
   })
+  const directory=useDirectory(additions)
+  return <ActiveResorts.Provider value={directory.active}>
+    <Home directory={directory} setAdditions={setAdditions}/>
+  </ActiveResorts.Provider>
+}
+
+function Home({directory,setAdditions}:{directory:DirectoryState;setAdditions:(next:Resort[])=>void}){
+  const resorts=directory.active
+  const [originals,save] = useState<string[]>(() => {
+    try {
+      const value = JSON.parse(localStorage.getItem('mountains') || '[]')
+      return Array.isArray(value) ? [...new Set<string>(value)].filter(name=>featuredResorts.some(r=>r.name===name)) : []
+    } catch {return []}
+  })
+  const additions=useMemo(()=>resorts.filter(r=>r.id),[resorts])
+  const saved=useMemo(()=>[...originals,...additions.map(r=>r.name)],[originals,additions])
+  const field=useRef<HTMLInputElement>(null)
   const initialPulse = new URLSearchParams(location.search).get('pulse')
   const [page, navigate] = useState<'discover'|'planner'|'pulse'>(initialPulse!==null?'pulse':'discover')
   const pulse = usePulse(saved)
   const [mine, filter] = useState(false)
   const [query, search] = useState('')
+  const worldwide=!demo && !mine && !!query.trim()
   const [index, select] = useState(0)
   const stars = useStars()
   const [initial, setInitial] = useState<string>()
@@ -91,16 +126,32 @@ function App() {
   }).sort((a,b)=>(b.score.trip??b.score.match)-(a.score.trip??a.score.match))
   const best=picks[0]
   const featured = list[index % list.length]
-  function saveMountains(next: string[]) {
-    save(next)
-    try { localStorage.setItem('mountains', JSON.stringify(next)) } catch { message('Changes will last until reload.') }
+  function toggle(r:Resort) {
+    const active=saved.includes(r.name)
+    function persist(key:string,next:string[]|Resort[]){
+      try {localStorage.setItem(key,JSON.stringify(next))}
+      catch {message('Storage unavailable. Changes will last until reload.')}
+    }
+    if (r.id) {
+      const next=active ? additions.filter(item=>item.id!==r.id) : [...additions,r]
+      setAdditions(next)
+      persist(addedKey,next)
+    } else {
+      const next=active ? originals.filter(name=>name!==r.name) : [...originals,r.name]
+      save(next)
+      persist('mountains',next)
+    }
   }
-  function pin(r: Resort) {
-    const active = saved.includes(r.name)
-    return <button className="pin" aria-label={(active ? 'Remove ' : 'Save ') + r.name} aria-pressed={active} onClick={() => {
-      const next = active ? saved.filter(n => n !== r.name) : [...saved, r.name]
-      saveMountains(next)
-    }}><Bookmark fill={active ? 'currentColor' : 'none'} /></button>
+  function pin(r:Resort) {
+    const active=saved.includes(r.name)
+    return <button className="pin" aria-label={(active ? 'Remove ' : 'Save ') + r.name}
+      aria-pressed={active} onClick={()=>toggle(r)}><Bookmark fill={active?'currentColor':'none'}/></button>
+  }
+  function findMountain(){
+    filter(false)
+    search('')
+    select(0)
+    requestAnimationFrame(()=>{field.current?.focus();field.current?.scrollIntoView({block:'center'})})
   }
   function nearby() {
     if (point) { locate(undefined); select(0); return }
@@ -125,7 +176,23 @@ function App() {
     <main className="wrap">
       <p role="status">{notice}</p>
       {page==='pulse'?<Pulse store={pulse} saved={saved} open={show} initial={initialPulse}
-        add={name=>saveMountains([...new Set([...saved,name])])}/> : page==='planner' ? <Planner point={point} nearby={nearby} open={show} saved={saved}/> : <>
+        add={name=>{const r=resorts.find(item=>item.name===name); if (r && !saved.includes(name)) toggle(r)}}/> : page==='planner' ? <Planner point={point} nearby={nearby} open={show} saved={saved}/> : <>
+      {!demo && <div className="directory-bar">
+        <div className="directory-label">
+          {mine?<Bookmark/>:<Globe2/>}
+          <div><b>{mine?'My Mountains':'Search worldwide'}</b>
+            <small>{mine?saved.length+' saved on this device':directory.unavailable?'Directory offline · Showing local mountains':
+              directory.total?directory.total.toLocaleString()+' ski areas'+(directory.source==='snapshot'?' · Bundled directory':''):'Find a ski area'}</small>
+          </div>
+        </div>
+        <label className="directory-field"><Search size={18}/>
+          <input ref={field} type="search" maxLength={90} aria-label={mine?'Filter saved mountains':'Search resorts or regions'}
+            placeholder={mine?'Filter saved mountains':'Resort, state or country'} value={query}
+            onChange={e=>{search(e.target.value);select(0)}}/>
+        </label>
+        {mine && <button className="location" onClick={findMountain}><Plus/>Add a mountain</button>}
+      </div>}
+      {worldwide?<WorldResults query={query.trim()} {...{saved,point,toggle}} open={show} clear={findMountain}/>:<>
       <div className="flex justify-between items-center mb-4 gap-3 flex-wrap">
         <div className="tag">✦ &nbsp; {point ? 'Nearest first' : 'Mountain spotlight'}</div>
         <small>{legend} · Photos & illustrations</small></div>
@@ -134,7 +201,7 @@ function App() {
         {!detail&&<Sky reading={reading(featured)} mode="Auto"/>}
         <div className="relative">
           <p className="flex items-center gap-2"><MapPin size={16} />{featured.region}{point && ' · ' + miles(featured, point) + ' mi'}</p>
-          <h1>{featured.name}</h1><Caption reading={reading(featured)} mode="Auto"/>
+          <h1 className={featured.name.length>24?'long-name':''}>{featured.name}</h1><Caption reading={reading(featured)} mode="Auto"/>
           <Stats r={featured} />
           <div className="flex gap-3 mt-8"><button className="primary" onClick={() => show(featured)}>Explore mountain <ArrowUpRight /></button>{pin(featured)}</div>
         </div>
@@ -154,11 +221,11 @@ function App() {
       <div className="flex items-center justify-between mt-9 mb-5 flex-wrap gap-4">
         <h2>{mine ? 'My Mountains' : point ? 'Mountains near you' : 'Explore mountains'}</h2>
         <button className="location" aria-pressed={map} onClick={()=>setMap(!map)}><MapPin/>{map?'Hide map':'Explore map'}</button>
-        <label className="flex items-center gap-3"><Search size={18} /><input type="search" aria-label="Search resorts or regions" placeholder="Search resorts or regions" value={query} onChange={e => { search(e.target.value); select(0) }} /></label></div>
+        {demo && <label className="flex items-center gap-3"><Search size={18} /><input type="search" aria-label="Search resorts or regions" placeholder="Search resorts or regions" value={query} onChange={e => { search(e.target.value); select(0) }} /></label>}</div>
       {map&&list.length>0&&<DiscoveryMap list={list} open={show}/> }
       {!list.length && <p>{mine && !saved.length ? 'Bookmark a resort in Discover to track it here.' : 'No matches. Try another mountain or region.'}</p>}
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-        {list.map(r => <article key={r.name} className="relative">
+        {list.map(r => <article key={r.name} className="relative mountain-card">
           <button className="block w-full text-left" onClick={() => show(r)}>
             <div className="relative h-40 overflow-hidden"><Scenery r={r} card/>
               <div className="absolute bottom-4 left-5"><b>{r.name}</b><p>{r.region}{point && ' · ' + miles(r, point) + ' mi'}</p></div>
@@ -168,7 +235,9 @@ function App() {
       </div>
       <details className="mt-6"><summary>Photography credits</summary>
         {resorts.map(r=><p key={r.name}>{r.name} · <Credits r={r}/></p>)}
-      </details></>}</main>
-    {detail && <Details reading={reading(detail)} bookmark={pin(detail)} r={detail} stars={stars} initial={initial} close={() => {setInitial(undefined); show(undefined)}} />}</>
+      </details></>}</>}
+      {!demo && <DirectoryCredit/>}
+    </main>
+    {detail && <Details bookmark={pin(detail)} r={detail} stars={stars} initial={initial} close={() => {setInitial(undefined); show(undefined)}} />}</>
 }
 createRoot(document.getElementById('root')!).render(<Provider><App /></Provider>)

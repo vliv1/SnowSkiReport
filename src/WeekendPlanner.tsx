@@ -1,7 +1,7 @@
 import {lazy, Suspense, useEffect, useRef, useState} from 'react'
 import {useQuery} from '@tanstack/react-query'
 import {ArrowUpRight, CalendarDays, ChevronRight, Clock, ExternalLink, Route, SlidersHorizontal} from 'lucide-react'
-import {resorts} from './resorts'
+import {useResorts} from './ActiveResorts'
 import {pilots} from './trails'
 import {Scenery, Credits} from './Scenery'
 import {useTripReports} from './useReports'
@@ -77,7 +77,7 @@ function WeekendHero({plan,top,open,origin,buffer,pending}:{
       </dl>
       <div className="trip-actions">
         <button className="primary" onClick={()=>open(resort)}>Explore mountain <ArrowUpRight/></button>
-        <a href={pilots[resort.name].report} target="_blank" rel="noreferrer">Check resort operations ↗</a>
+        {pilots[resort.name] ? <a href={pilots[resort.name].report} target="_blank" rel="noreferrer">Check resort operations ↗</a> : <small>Confirm opening hours and parking with the resort.</small>}
       </div>
     </section>
     <div className="trip-fineprint"><span>Weather and terrain can change. Confirm lift hours and openings before your trip.</span><Credits r={resort}/></div>
@@ -110,6 +110,8 @@ function Rankings({rows,selected,pick,driving}:{
 }
 
 export default function WeekendPlanner({point,nearby,open,saved,prefs,preferenceFields,onlySaved,limit}:WeekendProps) {
+  const resorts=useResorts()
+  const destinations=resorts.map(r=>[r.name,r.lat,r.lon])
   const [day,chooseDay]=useState<WeekendDay>('Both days')
   const [maxMinutes,setMax]=useState(300)
   const [buffer,setBuffer]=useState(30)
@@ -127,11 +129,11 @@ export default function WeekendPlanner({point,nearby,open,saved,prefs,preference
   const origin=start?.device && !point ? undefined : start
   const {reports,pending}=useTripReports(now)
   const weather=useQuery({
-    queryKey:['weekend-hours'],queryFn:({signal})=>weekendForecasts(resorts,signal),
+    queryKey:['weekend-hours',destinations],queryFn:({signal})=>weekendForecasts(resorts,signal),
     staleTime:900000,refetchInterval:900000,retry:1,
   })
   const drives=useQuery({
-    queryKey:['drive-times',origin?.latitude,origin?.longitude],enabled:!!origin,
+    queryKey:['drive-times',origin?.latitude,origin?.longitude,destinations],enabled:!!origin,
     queryFn:({signal}):Promise<Drives>=>driveTimes(origin!,resorts,signal),
     staleTime:Infinity,gcTime:0,retry:false,refetchOnWindowFocus:false,refetchOnReconnect:false,
   })

@@ -14,7 +14,7 @@ export type SnowData = {
   status: 'reported' | 'undated' | 'stale' | 'unavailable'
 }
 
-const hasReport = (key:string) => !['snow','ch2','ni'].includes(key)
+const hasReport = (key:string) => !!key && !['snow','ch2','ni'].includes(key)
 function reportOptions<T>(key:string, type:'reports'|'snow') {
   return {
     queryKey:[type==='reports'?'operations':'resort-snow', key],
@@ -34,7 +34,7 @@ export function useReport(key:string) {
 }
 
 export function useSnow(r:Resort) {
-  const {key,report}=pilots[r.name]
+  const {key,report}=pilots[r.name] ?? {key:'',report:undefined}
   return {enabled:hasReport(key),report,query:useQuery(reportOptions<SnowData>(key,'snow'))}
 }
 

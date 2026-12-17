@@ -1,17 +1,21 @@
 import {useRef,useEffect,useState} from 'react'
 import maplibre from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import {resorts,type Resort} from './resorts'
+import {resorts as featured, type Resort} from './resorts'
+
+const midAtlantic=(r:Resort)=>r.lon>-82 && r.lon<-74 && r.lat>36 && r.lat<42.5
 
 export default function Atlas({list,open}:{list:Resort[];open:(r:Resort)=>void}){
   const root=useRef<HTMLDivElement>(null)
   const [error,fail]=useState(false)
-  const [regional,focus]=useState(true)
-  const names=JSON.stringify(list.map(r=>r.name))
+  const [choice,focus]=useState<boolean>()
+  const hasLocal=list.some(midAtlantic)
+  const originalBoard=list.length===featured.length && list.every(r=>!r.id)
+  const regional=hasLocal && (choice ?? originalBoard)
+  const locations=JSON.stringify(list)
   useEffect(()=>{
-    const matches=resorts.filter(r=>JSON.parse(names).includes(r.name))
-    const local=matches.filter(r=>r.lon>-82&&r.lon<-74)
-    const places=regional&&local.length?local:matches
+    const matches:Resort[]=JSON.parse(locations)
+    const places=regional?matches.filter(midAtlantic):matches
     if(!places.length)return
     let map:maplibre.Map|undefined
     fail(false)
@@ -34,12 +38,12 @@ export default function Atlas({list,open}:{list:Resort[];open:(r:Resort)=>void})
       map.fitBounds(bounds,{duration:0,maxZoom:11,padding:{top:55,bottom:55,left:70,right:70}})
     }catch{fail(true)}
     return ()=>map?.remove()
-  },[names,regional,open])
+  },[locations,regional,open])
   return <section>
-    <div className="flex gap-2 my-3">
+    {hasLocal && list.some(r=>!midAtlantic(r)) && <div className="flex gap-2 my-3">
       <button className="location" aria-pressed={regional} onClick={()=>focus(true)}>Mid-Atlantic</button>
       <button className="location" aria-pressed={!regional} onClick={()=>focus(false)}>All results</button>
-    </div>
+    </div>}
     <div ref={root} className="atlas"/>
     {error&&<p>Map data unavailable. Select a resort from the cards below.</p>}
   </section>

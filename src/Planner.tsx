@@ -1,6 +1,7 @@
+import {useResorts} from './ActiveResorts'
 import {Suspense, useState, type ReactNode} from 'react'
 import {CalendarDays, Radar, ArrowUpRight} from 'lucide-react'
-import {resorts, miles, type Resort} from './resorts'
+import {miles, type Resort} from './resorts'
 import {legend, useForecasts, WeekendPlanner} from './features'
 import {defaults, evaluate, type Preferences} from './scoring'
 
@@ -28,6 +29,7 @@ export type WeekendProps = Props & {
 }
 
 export function Planner({point,nearby,open,saved}:Props){
+  const resorts=useResorts()
   const demo=legend.includes('Sample')
   const [weekend,setWeekend]=useState(!demo)
   const forecasts=useForecasts()

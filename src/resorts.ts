@@ -1,7 +1,7 @@
 export interface Resort {
-  name: string; region: string; lat: number; lon: number; snow: number; temp: number; hue: number
+  id?: string; name: string; region: string; lat: number; lon: number; snow?: number; temp?: number; hue: number
 }
-export const resorts: Resort[] = [
+export const resorts: (Resort & {snow:number; temp:number})[] = [
   { name: 'Whistler Blackcomb', region: 'British Columbia, Canada', lat: 50.115, lon: -122.95, snow: 12, temp: 21, hue: 0 },
   { name: 'Vail', region: 'Colorado, USA', lat: 39.61, lon: -106.36, snow: 8, temp: 18, hue: 25 },
   { name: 'Niseko United', region: 'Hokkaido, Japan', lat: 42.85, lon: 140.65, snow: 16, temp: 16, hue: -20 },

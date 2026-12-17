@@ -12,7 +12,7 @@ async function checkDatabase() {
            has_table_privilege(to_regclass(name), 'INSERT') AS insertable,
            has_table_privilege(to_regclass(name), 'UPDATE') AS updatable
     FROM (VALUES ('resort_reports'), ('resort_report_history'), ('resort_weather_hourly'),
-                 ('powder_identity'), ('powder_devices')) AS t(name)`
+                 ('powder_identity'), ('powder_devices'), ('resorts')) AS t(name)`
   console.log('PostgreSQL connection OK.')
   console.table(tables)
   if (tables.some(t => !t.found)) {
@@ -20,7 +20,7 @@ async function checkDatabase() {
     return 2
   }
   if (tables.some(t => !t.readable || (t.name !== 'powder_identity' && !t.insertable) ||
-      (['resort_reports','powder_devices'].includes(t.name) && !t.updatable))) {
+      (['resort_reports','powder_devices','resorts'].includes(t.name) && !t.updatable))) {
     console.error('Missing read or write privileges.')
     return 2
   }
@@ -31,6 +31,10 @@ async function checkDatabase() {
     return 2
   }
   console.log('Push identity ready. Devices with active powder rules:', push.devices)
+  const [directory] = await sql`SELECT count(*)::int AS total, count(*) FILTER (WHERE priority IS NOT NULL)::int AS featured,
+    count(DISTINCT country)::int AS countries FROM resorts WHERE active`
+  console.log('Resort directory:', directory)
+  if (!directory.featured) return 2
   const totals = await sql`
     SELECT 'Latest reports' AS source, count(*) AS rows, max(checked_at) AS latest FROM resort_reports
     UNION ALL

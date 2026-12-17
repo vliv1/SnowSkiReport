@@ -1,3 +1,4 @@
+import {batches} from './directory.ts'
 import {miles, type Resort} from './resorts.ts'
 
 export type Origin = {name:string; latitude:number; longitude:number; zone:string; device?:boolean}
@@ -83,7 +84,14 @@ const end = (r:Resort) => r.lon+','+r.lat
 export async function driveTimes(origin:Origin, resorts:Resort[], signal:AbortSignal):Promise<Drives> {
   // One origin, multiple destinations. Skip distant continents for day trips.
   const nearby = resorts.filter(r=>miles(r,origin)<=1000)
-  if (!nearby.length) return {}
+  const times:Drives={}
+  for (const group of batches(nearby,40)) {
+    Object.assign(times,await driveBatch(origin,group,signal))
+  }
+  return times
+}
+
+async function driveBatch(origin:Origin,nearby:Resort[],signal:AbortSignal) {
   const coordinates = [start(origin),...nearby.map(end)].join(';')
   const ids = nearby.map((_,i)=>i+1).join(';')
   const table = await request('table/v1/driving/'+coordinates+'?sources=0&destinations='+ids+

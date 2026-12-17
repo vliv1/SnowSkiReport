@@ -1,7 +1,9 @@
 import { lazy, Suspense, type ReactNode } from 'react'
 import { Snowflake, Wind, Thermometer, MountainSnow, ArrowUpRight, Layers } from 'lucide-react'
 import { weather } from './weather'
-import { resorts, type Resort } from './resorts'
+import type {Resort} from './resorts'
+export {useDirectory,WorldResults} from './WorldResults'
+import {useResorts} from './ActiveResorts'
 import { QueryClient, QueryClientProvider, useQuery, useQueries } from '@tanstack/react-query'
 const MountainMap = lazy(() => import('./MountainMap'))
 const SnowChart = lazy(() => import('./SnowChart'))
@@ -20,7 +22,11 @@ function options(r: Resort) {
 function useWeather(r: Resort) {
   return useQuery(options(r))
 }
+export function useDetailWeather(r:Resort) {
+  return useWeather(r).data
+}
 export function useForecasts() {
+  const resorts=useResorts()
   return useQueries({queries: resorts.map(options)}).map(q => ({
     data: q.isError ? undefined : q.data,
     pending: q.isPending, updated: q.dataUpdatedAt, day: q.data?.time.slice(0,10)
@@ -63,9 +69,9 @@ import {frames} from './journal'
 import {mergeHistory, type HistoryData, type ReplayData} from './history'
 
 async function loadReplay(r: Resort, signal: AbortSignal): Promise<ReplayData> {
-  const key = pilots[r.name].key
+  const key = pilots[r.name]?.key ?? ''
   let saved: HistoryData = {weather: [], reports: []}
-  try {
+  if (key) try {
     const res = await fetch('/api/history/' + key, {
       signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
     })
@@ -158,6 +164,12 @@ export function BaseDepth({r}:{r:Resort}) {
 
 export function SnowReport({r}:{r:Resort}) {
   const {data, note, source} = useSnowReport(r)
+  if (!source) return <section className="resort-snow" aria-label="Resort coverage">
+    <div><div className="tag">Weather & radar</div>
+      <p>Official base depth, snowfall and trail status are unavailable. Check resort operations before traveling.</p>
+      <small>Forecasts and driving estimates use the approximate ski area center.</small>
+    </div>
+  </section>
   return <section className="resort-snow" aria-label={'Snow report for ' + r.name}>
     <div>
       <div className="tag flex gap-2 items-center"><MountainSnow size={17} aria-hidden="true"/>Snow report</div>
@@ -175,7 +187,7 @@ export function SnowReport({r}:{r:Resort}) {
 }
 
 export function PlanningWeather({r}:{r:Resort}){
-  const {data}=useReport(pilots[r.name].key)
+  const {data}=useReport(pilots[r.name]?.key ?? '')
   const forecast=useWeather(r)
   return <SkiOutlook r={r} closed={operations(data).total?.open===0} days={forecast.data?.days}
     loading={forecast.isPending} cached={forecast.isError}/>
@@ -187,15 +199,33 @@ export function RadarPanel({r}: {r: Resort}) {
 }
 
 import type {StormFeed} from './storms'
+import {requestStorms} from './stormModel'
+import {batches} from './directory'
+
+async function featuredStorms(signal:AbortSignal):Promise<StormFeed> {
+  const res = await fetch('/api/storms', {signal:AbortSignal.any([signal,AbortSignal.timeout(22000)])})
+  if (!res.ok) throw Error('Storm feed unavailable')
+  const data = await res.json()
+  if (!Number.isFinite(data?.hour) || !Number.isFinite(data.checked) || !data.mountains) throw Error('Invalid storm data')
+  return data
+}
+
 export function useStorms() {
+  const added=useResorts().filter(r=>r.id)
   return useQuery({
-    queryKey: ['storms'],
+    queryKey: ['storms',added.map(r=>[r.name,r.lat,r.lon])],
     queryFn: async ({signal}):Promise<StormFeed> => {
-      const res = await fetch('/api/storms', {signal:AbortSignal.any([signal,AbortSignal.timeout(22000)])})
-      if (!res.ok) throw Error('Storm feed unavailable')
-      const data = await res.json()
-      if (!Number.isFinite(data?.hour) || !Number.isFinite(data.checked) || !data.mountains) throw Error('Invalid storm data')
-      return data
+      // Keep background jobs limited to featured resorts. A failed feed
+      // should not mask forecasts from other successful requests.
+      const results=await Promise.allSettled([
+        featuredStorms(signal),...batches(added,25).map(group=>requestStorms(group,signal)),
+      ])
+      const feeds=results.flatMap(r=>r.status==='fulfilled'?[r.value]:[])
+      if (!feeds.length) throw Error('Storm feed unavailable')
+      const hour=Math.max(...feeds.map(f=>f.hour))
+      const current=feeds.filter(f=>f.hour===hour)
+      return {hour,checked:Math.min(...current.map(f=>f.checked)),
+        mountains:Object.assign({},...current.map(f=>f.mountains))}
     },
     staleTime: 300000, refetchInterval: 300000, retry: 1,
   })

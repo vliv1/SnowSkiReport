@@ -1,3 +1,4 @@
+import {useResorts} from './ActiveResorts'
 import {StormTracker} from './StormTracker'
 import {PowderAlerts} from './PowderAlerts'
 import {powderRules,recordPowder} from './storms'
@@ -5,7 +6,7 @@ import {usePowderPush} from './usePowderPush'
 import {useEffect,useState} from 'react'
 import {Bell,Activity} from 'lucide-react'
 import {legend,useForecasts,RadarPanel,useStorms,SnowReport} from './features'
-import {resorts,type Resort} from './resorts'
+import type {Resort} from './resorts'
 import {empty,record,type Journal,type Rule} from './journal'
 import {Replay,clock} from './Replay'
 
@@ -21,11 +22,13 @@ function restore():Journal{
 }
 
 export function usePulse(saved:string[]){
+  const resorts=useResorts()
   const forecasts=useForecasts()
   const [journal,update]=useState(restore)
   const [temporary,warn]=useState(false)
   const stormQuery=useStorms()
-  const rules=powderRules(saved,journal.rules)
+  // Background checks only cover the resorts monitored by the collector.
+  const rules=powderRules(resorts.filter(r=>!r.id && saved.includes(r.name)).map(r=>r.name),journal.rules)
   const push=usePowderPush(rules,demo)
   useEffect(()=>{
     const feed=stormQuery.data
@@ -44,22 +47,25 @@ export function usePulse(saved:string[]){
   useEffect(()=>{
     try{localStorage.setItem(key,JSON.stringify(journal))}catch{warn(true)}
   },[journal])
-  const events=journal.events.filter(e=>!saved.length||saved.includes(e.name))
-  const unread=journal.events.filter(e=>e.alert&&e.at>journal.read)
-  return {journal,update,temporary,unread,events,forecasts,stormQuery,rules,push}
+  const activeEvents=journal.events.filter(e=>resorts.some(r=>r.name===e.name))
+  const events=activeEvents.filter(e=>!saved.length||saved.includes(e.name))
+  const unread=activeEvents.filter(e=>e.alert&&e.at>journal.read)
+  return {journal,update,temporary,unread,events,activeEvents,forecasts,stormQuery,rules,push}
 }
 
 export function Pulse({store,saved,open,add,initial}:{initial:string|null;add:(name:string)=>void;store:ReturnType<typeof usePulse>;saved:string[];open:(r:Resort)=>void}){
-  const {journal,update,temporary,unread,events,forecasts,stormQuery,rules,push}=store
-  const [name,choose]=useState(resorts.find(r=>r.name===initial)?.name??resorts.find(r=>r.name===saved[0])?.name??resorts[0].name)
+  const {journal,update,temporary,unread,events,activeEvents,forecasts,stormQuery,rules,push}=store
+  const resorts=useResorts()
+  const [chosen,choose]=useState(resorts.find(r=>r.name===initial)?.name??resorts.find(r=>r.name===saved[0])?.name??resorts[0].name)
   const [scope,filter]=useState(saved.length?'saved':'all')
-  const resort=resorts.find(r=>r.name===name)??resorts[0]
+  const resort=resorts.find(r=>r.name===chosen)??resorts[0]
+  const name=resort.name
   const status=forecasts[resorts.indexOf(resort)]
   const rule=journal.rules[name]??off
   function change(patch:Partial<Rule>){
     update(old=>({...old,rules:{...old.rules,[name]:{...rule,...patch}}}))
   }
-  const feed=scope==='saved'?events:scope==='alerts'?journal.events.filter(e=>e.alert):journal.events
+  const feed=scope==='saved'?events:scope==='alerts'?activeEvents.filter(e=>e.alert):activeEvents
   return <section className="pulse">
     <div className="flex justify-between gap-4 flex-wrap items-center mb-6">
       <div><div className="tag flex gap-2 items-center"><Activity size={18}/>{legend}</div>
@@ -73,7 +79,7 @@ export function Pulse({store,saved,open,add,initial}:{initial:string|null;add:(n
     <SnowReport r={resort}/>
     {!demo && <div className="storm-deck">
       <StormTracker resort={resort} saved={saved} choose={choose} query={stormQuery}/>
-      <PowderAlerts name={name} saved={saved.includes(name)} save={()=>add(name)} rule={rule} change={change} rules={rules} push={push}/>
+      <PowderAlerts inAppOnly={!!resort.id} name={name} saved={saved.includes(name)} save={()=>add(name)} rule={rule} change={change} rules={rules} push={push}/>
     </div>}
     <div className="grid lg:grid-cols-2 gap-5 items-start">
       <Replay key={name} resort={resort}/>

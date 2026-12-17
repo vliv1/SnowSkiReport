@@ -4,6 +4,7 @@ import type {usePowderPush} from './usePowderPush'
 import {thresholds, type PowderRules} from './storms'
 
 interface Props {
+  inAppOnly:boolean
   name:string
   saved:boolean
   save:()=>void
@@ -13,7 +14,7 @@ interface Props {
   push:ReturnType<typeof usePowderPush>
 }
 
-export function PowderAlerts({name,saved,save,rule,change,rules,push}:Props) {
+export function PowderAlerts({inAppOnly,name,saved,save,rule,change,rules,push}:Props) {
   const count = Object.keys(rules).length
   return <article className="powder-alerts">
     <div className="tag flex items-center gap-2"><BellRing size={17}/>Powder alerts</div>
@@ -37,7 +38,9 @@ export function PowderAlerts({name,saved,save,rule,change,rules,push}:Props) {
       </label>
       <small>Pulse checks while open. A new alert requires a drop below the threshold first.</small>
     </>}
-    <div className="push-settings">
+    {inAppOnly ? <div className="push-settings">
+      <p>In-app alerts only</p><small>Keep SlopeSync open for this mountain. Background notifications cover the original featured resorts.</small>
+    </div> : <div className="push-settings">
       <p>{count ? count+' mountain'+(count===1?'':'s')+' with alerts' : 'No powder alerts set'}</p>
       {push.supported ? <>
         <button className="location" disabled={push.busy || (!count && !push.enabled)} onClick={push.toggle}>
@@ -47,6 +50,6 @@ export function PowderAlerts({name,saved,save,rule,change,rules,push}:Props) {
         {push.message && <p role="status">{push.message}
           {push.enabled && <button className="underline ml-2" onClick={push.retry}>Retry sync</button>}</p>}
       </> : <small>Browser push is unavailable here. Use Pulse while the app is open.</small>}
-    </div>
+    </div>}
   </article>
 }

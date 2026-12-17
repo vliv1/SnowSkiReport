@@ -1,8 +1,9 @@
+import {useResorts} from './ActiveResorts'
 import {CloudSnow, RotateCw, Snowflake} from 'lucide-react'
 import {useState} from 'react'
 import {HOUR, inches, type Storm, type Interval} from './storms'
 import {useStorms} from './features'
-import {resorts, type Resort} from './resorts'
+import type {Resort} from './resorts'
 
 const time = (at:number) => new Date(at).toLocaleString('en-US',{weekday:'short',hour:'numeric'})
 const span = (block:Interval) => time(block.start) + ' – ' + time(block.end)
@@ -54,7 +55,7 @@ export function StormTracker({resort, saved, choose, query}: {
 }) {
   const {data, isPending, isError, refetch, isFetching} = query
   const storm = data?.mountains[resort.name]
-  const watch = resorts.filter(r=>saved.includes(r.name)).sort((a,b)=>
+  const watch = useResorts().filter(r=>saved.includes(r.name)).sort((a,b)=>
     (data?.mountains[b.name]?.total??-1)-(data?.mountains[a.name]?.total??-1))
   return <article className="storm-tracker">
     <div className="flex flex-wrap items-center justify-between gap-3">
