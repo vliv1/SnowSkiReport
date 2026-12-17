@@ -85,15 +85,66 @@ function WeekendHero({plan,top,open,origin,buffer,pending}:{
   </div>
 }
 
+const sortColumns = [
+  ['resort','Resort','asc'],
+  ['window','Ski window','asc'],
+  ['snow','Snow · 24h','desc'],
+  ['base','Base','desc'],
+  ['trails','Trails open','desc'],
+  ['drive','Drive','asc'],
+  ['score','Score','desc'],
+] as const
+type SortKey = typeof sortColumns[number][0]
+const sortDefaults = Object.fromEntries(sortColumns.map(([k,,d])=>[k,d])) as Record<SortKey,'asc'|'desc'>
+
+function sortValue(row:MountainPlan, key:SortKey):number|string|null {
+  switch (key) {
+    case 'resort': return row.resort.name.toLowerCase()
+    case 'window': return row.pick?.start ?? null
+    case 'snow': return row.pick?.snow ?? null
+    case 'base': return row.base ? row.base[0] : null
+    case 'trails': return row.trails?.total ? row.trails.open/row.trails.total : null
+    case 'drive': return row.drive?.minutes ?? null
+    case 'score': return row.pick?.score ?? null
+  }
+}
+
 function Rankings({rows,selected,pick,driving}:{
   rows:MountainPlan[];selected?:string;pick:(name:string)=>void;driving:boolean
 }) {
+  const [sort,setSort]=useState<{key:SortKey;dir:'asc'|'desc'}>({key:'score',dir:'desc'})
+  // Clicking the active column flips direction; a new column starts at the
+  // direction that puts the most useful trips first.
+  function choose(key:SortKey){
+    setSort(s=>s.key===key ? {key,dir:s.dir==='asc'?'desc':'asc'} : {key,dir:sortDefaults[key]})
+  }
+  // Rows with no value for the chosen column always sink to the bottom.
+  const sorted=[...rows].sort((a,b)=>{
+    const av=sortValue(a,sort.key), bv=sortValue(b,sort.key)
+    if (av===null && bv===null) return byWeekendScore(a,b)
+    if (av===null) return 1
+    if (bv===null) return -1
+    const cmp=typeof av==='string' ? av.localeCompare(bv as string) : av-(bv as number)
+    return sort.dir==='asc' ? cmp : -cmp
+  })
+  const arrow=(key:SortKey)=>sort.key!==key ? '' : sort.dir==='asc' ? ' ▲' : ' ▼'
   return <section className="trip-list" aria-label="Weekend comparison">
-    <div className="trip-row trip-head" aria-hidden="true">
-      <span>Resort</span><span>Ski window</span><span>Snow · 24h</span><span>Base</span>
-      <span>Trails open</span><span>Drive</span><span>Score</span>
+    <div className="trip-sort">
+      <label>Sort by
+        <select value={sort.key} onChange={e=>setSort({key:e.target.value as SortKey,dir:sortDefaults[e.target.value as SortKey]})}>
+          {sortColumns.map(([key,label])=><option key={key} value={key}>{label}</option>)}
+        </select>
+      </label>
+      <button className="location" onClick={()=>setSort(s=>({...s,dir:s.dir==='asc'?'desc':'asc'}))}>
+        {sort.dir==='asc' ? 'Ascending ▲' : 'Descending ▼'}</button>
     </div>
-    {rows.map(({resort:r,pick:option,base,trails,drive,reason})=>
+    <div className="trip-row trip-head">
+      {sortColumns.map(([key,label])=>
+        <button key={key} type="button" className="trip-sort-col" aria-pressed={sort.key===key}
+          aria-sort={sort.key===key ? (sort.dir==='asc'?'ascending':'descending') : 'none'}
+          onClick={()=>choose(key)}>{label}{arrow(key)}</button>)}
+    </div>
+    {sorted.map(({resort:r,pick:option,base,trails,drive,reason})=>
       <button key={r.name} className="trip-row" disabled={!option} aria-pressed={r.name===selected} onClick={()=>pick(r.name)}>
         <span className="trip-name">{r.name}</span>
         <span className="trip-date">{option ? <>{dateLabel(option.start,option.zone)}<small>{skiHours(option)}</small></> : reason}</span>
@@ -162,7 +213,12 @@ export default function WeekendPlanner({point,nearby,open,saved,prefs,preference
     </div>
     <TravelOrigin {...{origin,nearby,point}} choose={change}/>
     <details className="trip-options">
-      <summary><SlidersHorizontal size={15}/> Preferences · {prefs.target}″ goal · {prefs.ideal}°F · {prefs.windLimit} mph · {duration(maxMinutes)} drive limit · {buffer} min early</summary>
+      <summary>
+        <SlidersHorizontal size={18}/>
+        <span className="trip-options-label">Trip preferences</span>
+        <span className="trip-options-summary">{prefs.target}″ goal · {prefs.ideal}°F · {prefs.windLimit} mph · {duration(maxMinutes)} drive · {buffer} min early</span>
+        <ChevronRight className="trip-options-caret" size={18}/>
+      </summary>
       <div className="settings grid grid-cols-2 md:grid-cols-5 gap-3" onChange={()=>select(undefined)}>
         {preferenceFields}
         <label>Max one-way drive<select value={maxMinutes} onChange={e=>setMax(+e.target.value)}>
