@@ -244,6 +244,18 @@ header{position:sticky;top:0;z-index:5;backdrop-filter:blur(18px)}
 .surface-poor{border-color:#ff9a8a44;background:radial-gradient(ellipse at top left,#3d201a,transparent 72%),#0b1b33cc}
 .surface-poor b{color:#ffb3a3}
 .surface-unknown b{color:#b3c7dc}
+.surface-chip{display:inline-flex;align-items:center;gap:6px;margin:12px 0 2px;padding:5px 12px;border-radius:999px;border:1px solid #b3cdff22;background:#0b1b33cc;font-size:13px;font-weight:600;color:#cfe0f5}
+.surface-chip svg{width:14px;height:14px;flex-shrink:0}
+.surface-chip small{font-weight:400;color:#9fb6d6}
+.mountain-card .surface-chip{margin:14px 18px 0}
+.surface-chip.surface-great{border-color:#6ff0c255;color:#8ff5d0;background:#0f3d3a4d}
+.surface-chip.surface-great small{color:#8fd8c4}
+.surface-chip.surface-good{border-color:#80dbff44;color:#9df5ff}
+.surface-chip.surface-good small{color:#8fcfe0}
+.surface-chip.surface-ok{border-color:#ffd48a44;color:#ffdf9f}
+.surface-chip.surface-ok small{color:#d8c49a}
+.surface-chip.surface-poor{border-color:#ff9a8a44;color:#ffb3a3;background:#3d201a4d}
+.surface-chip.surface-poor small{color:#d8a99f}
 @media(max-width:460px){.replay-days button,.replay-days button span{font-size:11px}.replay .readings b{font-size:20px}}
 
 .forecast-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin:14px 0}

@@ -67,6 +67,7 @@ export function ResortMap({ r }: { r: Resort }) {
 
 import {frames} from './journal'
 import {mergeHistory, type HistoryData, type ReplayData} from './history'
+import {surface} from './surface'
 
 async function loadReplay(r: Resort, signal: AbortSignal): Promise<ReplayData> {
   const key = pilots[r.name]?.key ?? ''
@@ -108,6 +109,31 @@ export function useReplay(r: Resort) {
     queryFn: ({signal}) => loadReplay(r, signal),
     staleTime: 300000, refetchInterval: 900000, retry: 1,
   })
+}
+
+// A compact surface estimate for the discovery cards, read straight from the
+// collector's stored history. Only the monitored mountains have a key; others
+// render nothing rather than calling a weather provider from the browser.
+async function loadSurface(key: string, signal: AbortSignal) {
+  const res = await fetch('/api/history/' + key, {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
+  })
+  if (!res.ok) throw Error('History unavailable')
+  const data = await res.json()
+  if (!Array.isArray(data?.weather)) throw Error('Invalid history')
+  return surface(data.weather, Date.now())
+}
+export function SurfaceChip({r}: {r: Resort}) {
+  const key = pilots[r.name]?.key ?? ''
+  const {data} = useQuery({
+    queryKey: ['surface', key], enabled: !!key,
+    queryFn: ({signal}) => loadSurface(key, signal),
+    staleTime: 300000, refetchInterval: 900000, retry: 1,
+  })
+  if (!data || data.tone === 'unknown') return null
+  return <span className={'surface-chip surface-' + data.tone} title={data.detail}>
+    <Snowflake aria-hidden="true"/>{data.label}<small>{data.freshness.phrase}</small>
+  </span>
 }
 
 const Atlas=lazy(()=>import('./Atlas'))

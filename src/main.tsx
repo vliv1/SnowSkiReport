@@ -4,7 +4,7 @@ import { MountainSnow, Radar, Bookmark, Compass, LocateFixed, ArrowUpRight, Sear
 import {miles, resorts as featuredResorts, type Resort} from './resorts'
 import {ActiveResorts} from './ActiveResorts'
 import {restoreAdditions, type DirectoryState} from './directory'
-import { Provider, Stats, legend, Forecast, ResortMap, DiscoveryMap, PlanningWeather, RadarPanel, SnowReport, BaseDepth, useDirectory, WorldResults, useDetailWeather } from './features'
+import { Provider, Stats, legend, Forecast, ResortMap, DiscoveryMap, PlanningWeather, RadarPanel, SnowReport, BaseDepth, SurfaceChip, useDirectory, WorldResults, useDetailWeather } from './features'
 import { Scenery, Credits, Sky, Caption, type LightingMode } from './Scenery'
 import { evaluate } from './scoring'
 import { loadPrefs } from './Planner'
@@ -203,6 +203,7 @@ function Home({directory,setAdditions}:{directory:DirectoryState;setAdditions:(n
           <p className="flex items-center gap-2"><MapPin size={16} />{featured.region}{point && ' · ' + miles(featured, point) + ' mi'}</p>
           <h1 className={featured.name.length>24?'long-name':''}>{featured.name}</h1><Caption reading={reading(featured)} mode="Auto"/>
           <Stats r={featured} />
+          <SurfaceChip r={featured}/>
           <div className="flex gap-3 mt-8"><button className="primary" onClick={() => show(featured)}>Explore mountain <ArrowUpRight /></button>{pin(featured)}</div>
         </div>
         <BaseDepth r={featured}/>
@@ -231,6 +232,7 @@ function Home({directory,setAdditions}:{directory:DirectoryState;setAdditions:(n
               <div className="absolute bottom-4 left-5"><b>{r.name}</b><p>{r.region}{point && ' · ' + miles(r, point) + ' mi'}</p></div>
               <BaseDepth r={r}/>
             </div>
+            <SurfaceChip r={r}/>
             <Stats r={r} /></button>{pin(r)}</article>)}
       </div>
       <details className="mt-6"><summary>Photography credits</summary>
