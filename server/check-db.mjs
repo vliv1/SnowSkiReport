@@ -12,7 +12,7 @@ async function checkDatabase() {
            has_table_privilege(to_regclass(name), 'INSERT') AS insertable,
            has_table_privilege(to_regclass(name), 'UPDATE') AS updatable
     FROM (VALUES ('resort_reports'), ('resort_report_history'), ('resort_weather_hourly'),
-                 ('powder_identity'), ('powder_devices'), ('resorts')) AS t(name)`
+                 ('powder_identity'), ('powder_devices'), ('resorts'), ('storm_feed_cache')) AS t(name)`
   console.log('PostgreSQL connection OK.')
   console.table(tables)
   if (tables.some(t => !t.found)) {
@@ -20,7 +20,7 @@ async function checkDatabase() {
     return 2
   }
   if (tables.some(t => !t.readable || (t.name !== 'powder_identity' && !t.insertable) ||
-      (['resort_reports','powder_devices','resorts'].includes(t.name) && !t.updatable))) {
+      (['resort_reports','powder_devices','resorts','storm_feed_cache'].includes(t.name) && !t.updatable))) {
     console.error('Missing read or write privileges.')
     return 2
   }

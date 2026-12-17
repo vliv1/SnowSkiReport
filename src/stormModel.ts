@@ -45,7 +45,7 @@ export async function requestStorms(resorts:Resort[],signal?:AbortSignal) {
   })
   const res = await fetch('https://api.open-meteo.com/v1/forecast?'+params,
     {signal:AbortSignal.any([...(signal?[signal]:[]),AbortSignal.timeout(18000)])})
-  if (!res.ok) throw Error('Forecast unavailable')
+  if (!res.ok) throw Error('Storm forecast HTTP '+res.status)
   const data=await res.json()
   return parseStormModel(Array.isArray(data)?data:[data],Date.now(),resorts)
 }

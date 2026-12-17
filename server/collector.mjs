@@ -95,9 +95,8 @@ export async function runCollection() {
     return false
   }
   try {
-    // Refresh the storm feed from this hourly slot, which reaches Open-Meteo
-    // reliably, so the public endpoint serves a primed feed instead of each
-    // visitor driving the heavy request on a rate-limited shared host IP.
+    // Share a complete forecast through Neon even when collection runs in
+    // a different process from the web server and no devices subscribe.
     const [collection, feed, push] = await Promise.allSettled([collect(),storms(),deliverPowder()])
     if (feed.status === 'rejected') console.warn('Storm feed refresh unavailable. The tracker will serve the last good feed if present.')
     if (push.status === 'rejected') console.warn('Powder alert check failed. Check push configuration and connectivity.')

@@ -4,8 +4,8 @@ import {operations} from '../src/operations.ts'
 export const hour = 3600000
 export const historyHours = 7 * 24
 
-function database() {
-  return neon(process.env.DATABASE_URL, {fetchOptions: {signal: AbortSignal.timeout(15000)}})
+function database(timeout=15000) {
+  return neon(process.env.DATABASE_URL, {fetchOptions: {signal: AbortSignal.timeout(timeout)}})
 }
 
 export function snapshot(key, report) {
@@ -97,4 +97,24 @@ export async function readHistory(key) {
       open: row.open_trails, total: row.total_trails,
     })),
   }
+}
+
+// Best-effort shared forecast for the fixed featured list. Avoid waiting
+// through the longer history timeout when the provider itself is healthy.
+export async function readStormFeed() {
+  if (!process.env.DATABASE_URL) return null
+  const sql=database(7000)
+  const [row]=await sql`SELECT feed FROM storm_feed_cache
+    WHERE singleton AND checked_at > now() - interval '6 hours'`
+  return row?.feed ?? null
+}
+
+export async function saveStormFeed(feed) {
+  if (!process.env.DATABASE_URL) return
+  const sql=database(7000)
+  await sql`INSERT INTO storm_feed_cache (checked_at,feed)
+    VALUES (${new Date(feed.checked).toISOString()},${JSON.stringify(feed)}::jsonb)
+    ON CONFLICT (singleton) DO UPDATE
+    SET checked_at=excluded.checked_at, feed=excluded.feed
+    WHERE storm_feed_cache.checked_at < excluded.checked_at`
 }

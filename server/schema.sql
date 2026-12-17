@@ -64,3 +64,10 @@ CREATE TABLE IF NOT EXISTS resorts (
   source_date date NOT NULL,
   active boolean NOT NULL DEFAULT true
 );
+
+-- The scheduled collector and web server run in separate processes.
+CREATE TABLE IF NOT EXISTS storm_feed_cache (
+  singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+  checked_at timestamptz NOT NULL,
+  feed jsonb NOT NULL CHECK (jsonb_typeof(feed)='object')
+);

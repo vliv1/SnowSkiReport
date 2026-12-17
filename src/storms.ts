@@ -43,6 +43,17 @@ export function combineStorms(feeds:StormFeed[]):StormFeed {
   return {hour:newest.hour,checked:newest.checked,mountains,times}
 }
 
+// Only accept a recognizable forecast window from the shared cache. A
+// cached response can be displayed longer than it can trigger an alert.
+export function usableStormFeed(feed:StormFeed | null | undefined,now:number):feed is StormFeed {
+  if (!feed || !Number.isFinite(feed.checked) || feed.checked>now+300000 ||
+      now-feed.checked>6*HOUR || Math.floor(feed.checked/HOUR)*HOUR!==feed.hour ||
+      !feed.mountains || !Object.keys(feed.mountains).length) return false
+  return Object.values(feed.mountains).every(s=>Array.isArray(s?.systems) &&
+    Array.isArray(s.blocks) && s.blocks.length===12 &&
+    s.blocks.every((b,i)=>b?.start===feed.hour+i*6*HOUR && b.end===b.start+6*HOUR))
+}
+
 export function currentForecast(time:ForecastTime,now:number) {
   return time.hour===Math.floor(now/HOUR)*HOUR && now-time.checked<=1800000
 }

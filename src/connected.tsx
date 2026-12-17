@@ -224,30 +224,15 @@ export function RadarPanel({r}: {r: Resort}) {
   return <Suspense fallback="Loading snow radar…"><SnowRadar r={r}/></Suspense>
 }
 
-import {combineStorms, type StormFeed} from './storms'
-import {requestStorms} from './stormModel'
-import {batches} from './directory'
-
-async function featuredStorms(signal:AbortSignal):Promise<StormFeed> {
-  const res = await fetch('/api/storms', {signal:AbortSignal.any([signal,AbortSignal.timeout(22000)])})
-  if (!res.ok) throw Error('Storm feed unavailable')
-  const data = await res.json()
-  if (!Number.isFinite(data?.hour) || !Number.isFinite(data.checked) || !data.mountains) throw Error('Invalid storm data')
-  return data
-}
+import {loadStormFeed} from './stormFeed'
+import type {StormFeed} from './storms'
 
 export function useStorms() {
-  const added=useResorts().filter(r=>r.id)
+  const resorts=useResorts()
+  const queryKey=['storms',resorts.map(r=>[r.id,r.name,r.lat,r.lon])]
   return useQuery({
-    queryKey: ['storms',added.map(r=>[r.name,r.lat,r.lon])],
-    queryFn: async ({signal}):Promise<StormFeed> => {
-      // Keep background jobs limited to featured resorts. A failed feed
-      // should not mask forecasts from other successful requests.
-      const results=await Promise.allSettled([
-        featuredStorms(signal),...batches(added,25).map(group=>requestStorms(group,signal)),
-      ])
-      return combineStorms(results.flatMap(r=>r.status==='fulfilled'?[r.value]:[]))
-    },
-    staleTime: 300000, refetchInterval: 300000, retry: 1,
+    queryKey,
+    queryFn:({signal})=>loadStormFeed(resorts,signal,client.getQueryData<StormFeed>(queryKey)),
+    staleTime:300000, refetchInterval:300000, retry:false,
   })
 }

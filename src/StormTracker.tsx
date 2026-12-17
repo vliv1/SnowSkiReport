@@ -54,9 +54,9 @@ export function StormTracker({resort, saved, choose, query}: {
   resort:Resort; saved:string[]; choose:(name:string)=>void; query:ReturnType<typeof useStorms>
 }) {
   const {data, isPending, isError, refetch, isFetching} = query
-  const storm = data?.mountains[resort.name]
   const now=Date.now()
   const timing=data?.times?.[resort.name] ?? data
+  const storm=timing && now-timing.checked<=6*HOUR ? data?.mountains[resort.name] : undefined
   const cached=isError || !timing || !currentForecast(timing,now)
   const total=(r:Resort)=>data && !isError && currentForecast(data.times?.[r.name] ?? data,now)
     ? data.mountains[r.name]?.total ?? null : null
@@ -67,8 +67,8 @@ export function StormTracker({resort, saved, choose, query}: {
       <div className="tag flex items-center gap-2"><CloudSnow size={19}/>Storm Tracker · {resort.name}</div>
       <button className="location" disabled={isFetching} onClick={()=>refetch()}><RotateCw/>{isFetching?'Updating…':'Refresh'}</button>
     </div>
-    {isPending ? <p role="status">Checking the next 72 hours…</p> : !storm || !timing ?
-      <p role="status">Storm data unavailable for this mountain. Try refreshing.</p> :
+    {isPending || (isFetching && !storm) ? <p role="status">Checking the next 72 hours…</p> : !storm || !timing ?
+      <p role="status">No storm forecast for {resort.name} yet. Refresh now or leave Pulse open for the next automatic check.</p> :
       <>
         {cached && <p role="status" className="text-amber-200">Cached forecast · Latest check unavailable</p>}
         <Timeline key={resort.name} storm={storm} cached={cached}/>
