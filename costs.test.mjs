@@ -63,7 +63,7 @@ test('equal totals across different lodging and pass rates stay tied',()=>{
   assert.deepEqual(pair.map(c=>c.extraPerPerson),[0,0])
 })
 
-test('a legacy preview uses the full Airbnb quote once, independent of nights',()=>{
+test('a legacy preview uses the full rental quote once, independent of nights',()=>{
   const lodging={totalCents:120050,people:5,mountainId:null}
   const {people}=budgetSize({lodging,votes:[]})
   for(const nights of [0,1,3]){
@@ -93,17 +93,40 @@ test('confirmed attendance overrides preview size across saved and estimated sta
   const votes=[{}, {rsvp:'no'}, {rsvp:'maybe'}]
   const poll={lodging,votes}
   const costs=()=>compareTripCosts(mountains,{...settings,people:budgetSize(poll,8).people},{},lodging)
-  assert.deepEqual(budgetSize(poll,8),{confirmed:0,people:8})
+  assert.deepEqual(budgetSize(poll,8),{mode:'preview',confirmed:0,people:8})
   votes.push({rsvp:'yes'})
   assert.equal(costs()[0].cost.lodgingPer,1200)
   votes.push({rsvp:'yes'})
   assert.deepEqual(costs().map(c=>c.cost.lodgingPer),[600,200,220])
   assert.equal(costs()[0].cost.perPerson,886)
   assert.equal(costs()[0].cost.total,1772)
-  assert.deepEqual(budgetSize({lodging:null,votes}),{confirmed:2,people:2})
+  assert.deepEqual(budgetSize({lodging:null,votes}),{mode:'actual',confirmed:2,people:2})
   votes[4].rsvp='maybe'
   assert.equal(costs()[0].cost.lodgingPer,1200)
   votes[3].rsvp='no'
-  assert.deepEqual(budgetSize(poll),{confirmed:0,people:5})
-  assert.deepEqual(budgetSize({lodging:null,votes}),{confirmed:0,people:1})
+  assert.deepEqual(budgetSize(poll),{mode:'preview',confirmed:0,people:5})
+  assert.deepEqual(budgetSize({lodging:null,votes}),{mode:'preview',confirmed:0,people:1})
+})
+
+test('preview keeps its own split while actual follows new RSVPs',()=>{
+  const lodging={totalCents:120000,mountainId:'wisp'}
+  const poll={lodging,votes:[{rsvp:'yes'},{rsvp:'yes'},{rsvp:'maybe'}]}
+  const split=mode=>{
+    const {people}=budgetSize(poll,6,mode)
+    return compareTripCosts(mountains,{...settings,people},{},lodging).map(c=>c.cost.lodgingPer)
+  }
+  assert.deepEqual(split('actual'),[600,200,220])
+  assert.deepEqual(split('preview'),[200,400/6,440/6])
+  poll.votes[2].rsvp='yes'
+  assert.deepEqual(split('preview'),[200,400/6,440/6])
+  assert.deepEqual(split('actual'),[400,400/3,440/3])
+  assert.equal(lodging.totalCents,120000)
+})
+
+test('without confirmations actual falls back to preview, even without a saved rental',()=>{
+  const poll={lodging:null,votes:[{rsvp:'no'},{rsvp:'maybe'}]}
+  assert.deepEqual(budgetSize(poll,4,'actual'),{mode:'preview',confirmed:0,people:4})
+  poll.votes.push({rsvp:'yes'},{rsvp:'yes'})
+  assert.deepEqual(budgetSize(poll,undefined,'preview'),{mode:'preview',confirmed:2,people:2})
+  assert.deepEqual(budgetSize(poll,4,'actual'),{mode:'actual',confirmed:2,people:2})
 })

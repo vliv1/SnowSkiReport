@@ -96,7 +96,7 @@ function Create({join}:{join:(code:string)=>void}){
         disabled={!days.includes(d)&&days.length>=14} onClick={()=>setDays(toggle(days,d))}>{dateText(d)}</button>)}</div>
     </>}
     <section className="trip-stay" aria-label="Lodging options">
-      <div className="stay-title">Already found an Airbnb?</div>
+      <div className="stay-title">Already found a rental?</div>
       <div className="hub-options">
         <button aria-pressed={!found} onClick={()=>setFound(false)}>Not yet</button>
         <button aria-pressed={found} onClick={()=>setFound(true)}>Yes, add the cost</button>

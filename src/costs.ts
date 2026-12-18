@@ -2,7 +2,7 @@ import {confirmedCount,type Lodging,type Poll} from './tripTools.ts'
 
 // Rough planning estimates in USD for the 2025–26 season. Real prices swing a
 // lot with the date, how far ahead you book, age and whether you hold a season
-// pass, and live Airbnb/lift pricing isn't available to pull in — so every
+// pass, and live rental/lift pricing isn't available to pull in — so every
 // figure here is only a starting point and is editable in the planner.
 // lodging is a whole-group nightly rate for a cabin or vacation rental; lift
 // and rental are per person, per day.
@@ -54,9 +54,13 @@ export function tripCost(input: CostInput): CostBreakdown {
 export type CostSettings = Pick<CostInput,'people'|'nights'|'days'|'rental'|'lift'>
 export type PriceEdits = Record<string, Partial<CostEstimate>>
 
-export function budgetSize(poll:Pick<Poll,'votes'|'lodging'>,preview?:number){
+export type BudgetMode='actual'|'preview'
+
+export function budgetSize(poll:Pick<Poll,'votes'|'lodging'>,preview?:number,requested:BudgetMode='actual'){
   const confirmed=confirmedCount(poll.votes)
-  return {confirmed,people:confirmed||preview||poll.lodging?.people||1}
+  const mode=confirmed?requested:'preview'
+  const people=mode==='actual'?confirmed:preview||confirmed||poll.lodging?.people||1
+  return {confirmed,people,mode}
 }
 
 export function compareTripCosts(

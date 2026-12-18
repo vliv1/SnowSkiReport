@@ -109,7 +109,7 @@ test('RSVP edits replace the original response and declining clears old votes',a
 
 test('the rental listing is optional, persisted and restricted to public HTTPS format',async()=>{
   const base={totalCents:89000,mountainId:null}
-  const url='https://www.airbnb.com/rooms/123?guests=4'
+  const url='https://example.com/rentals/123?guests=4'
   for(const lodging of [base,{...base,url}]){
     const parsed=await parseTrip({...trip,lodging},now)
     assert.deepEqual(publicTrip({...parsed,ballots:{}}).lodging,lodging)

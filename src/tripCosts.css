@@ -1,4 +1,12 @@
 .trip-costs{container-type:inline-size}
+.budget-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:6px 0 14px}
+.budget-heading h2{margin:0}
+.budget-mode{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:4px;gap:4px;border:var(--edge);border-radius:16px;background:#07162b}
+.budget-mode button{border:1px solid transparent;border-radius:12px;padding:10px 16px;min-height:44px;font-size:14px;font-weight:600;color:#bdcde4}
+.budget-mode button[aria-pressed=true]{color:#aff1ff;background:#153559;border-color:#82d8f7}
+.budget-mode button:enabled:hover{color:white;background:#1b4162}
+.budget-mode button:focus-visible{outline:2px solid #a0edff;outline-offset:2px}
+.budget-mode button:disabled{opacity:.5;cursor:not-allowed}
 .trip-costs .budget-settings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(225px,1.5fr);align-items:end;gap:14px;margin:20px 0}
 .trip-costs .budget-settings label{margin:0}
 .budget-includes{display:grid;gap:10px;align-self:center}
@@ -25,6 +33,8 @@
 .budget-rate span{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:#9ab8d9;pointer-events:none}
 .trip-costs .budget-rate input{min-height:42px;text-align:center;padding:7px 4px 7px 20px}
 @container (max-width:640px){
+  .budget-mode{width:100%}
+  .budget-mode button{padding:8px 4px}
   .trip-costs .budget-settings{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
   .budget-includes{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:14px;margin-top:6px}
   .budget-settings input[type=number]{padding:8px}

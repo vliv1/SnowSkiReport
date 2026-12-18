@@ -1,6 +1,6 @@
 import {useState,type CSSProperties} from 'react'
 import {RotateCcw} from 'lucide-react'
-import {budgetSize,compareTripCosts, type CostEstimate, type PriceEdits} from './costs'
+import {budgetSize,compareTripCosts,type BudgetMode,type CostEstimate,type CostSettings,type PriceEdits} from './costs'
 import type {Poll} from './tripTools'
 import {TripLodging,type SaveStay} from './TripLodging'
 import './tripCosts.css'
@@ -26,43 +26,63 @@ const items = [
   {key:'lift',title:'Lift pass',unit:'Person / day',max:1000,subtotal:'liftPer'},
 ] as const
 
+type Calculator=Omit<CostSettings,'people'>&{edits:PriceEdits}
+
 export function TripCosts({poll,saveStay}:{poll:Poll;saveStay?:SaveStay}){
-  const [preview,setPreview]=useState<number>()
   const {lodging}=poll
-  const {confirmed,people}=budgetSize(poll,preview)
-  const fixedStay=lodging&&(!lodging.mountainId||poll.mountains.length===1)
-  const [nights,setNights]=useState(()=>(Date.parse(poll.end)-Date.parse(poll.start))/86400000)
-  const [days,setDays]=useState(poll.days.length)
-  const [rental,setRental]=useState(true)
-  const [lift,setLift]=useState(true)
-  const [edits,setEdits]=useState<PriceEdits>({})
+  const [requested,setMode]=useState<BudgetMode>('actual')
+  const [actual,setActual]=useState<Calculator>(()=>({
+    nights:(Date.parse(poll.end)-Date.parse(poll.start))/86400000,
+    days:poll.days.length,rental:true,lift:true,edits:{}
+  }))
+  const [preview,setPreview]=useState<Calculator & {people:number}>()
+  const {confirmed,people,mode}=budgetSize(poll,preview?.people,requested)
+  const previewing=mode==='preview'
+  const settings=previewing&&preview?preview:actual
+  const {nights,days,rental,lift,edits}=settings
+  function update(changes:Partial<Calculator>){
+    if(previewing)setPreview({...settings,people,...changes})
+    else setActual({...actual,...changes})
+  }
+  function showPreview(){
+    // Freeze the starting headcount even if another guest responds while previewing.
+    if(!preview)setPreview({...actual,people})
+    setMode('preview')
+  }
   const columns=compareTripCosts(poll.mountains,{people,nights,days,rental,lift},edits,lodging)
   const hasDifference=columns.some(c=>c.extraPerPerson>0)
   const active=items.filter(item=>item.key==='lodging'||(item.key==='rental'?rental:lift))
   function changeRate(id:string,key:keyof CostEstimate,value:number){
-    setEdits(current=>({...current,[id]:{...current[id],[key]:value}}))
+    update({edits:{...edits,[id]:{...edits[id],[key]:value}}})
   }
 
   return <section className="hub-panel trip-costs" aria-label="Trip cost comparison">
-    <div className="tag">Group budget · USD · {confirmed?confirmed+' confirmed':'Preview'}</div>
-    <h2>{columns.length>1?'Compare trip costs':'Trip cost estimate'}</h2>
-    <TripLodging poll={poll} save={saveStay} confirmed={confirmed}/>
-    <p role="status">{confirmed
-      ?confirmed+' confirmed '+(confirmed===1?'guest covers':'guests share')+' the lodging cost. Prices update as people change their RSVP.'
-      :'No one has confirmed yet. Preview the costs for any group size until the first Yes.'}</p>
+    <div className="tag">Group budget · USD · {confirmed} confirmed</div>
+    <div className="budget-heading">
+      <h2>{columns.length>1?'Compare trip costs':'Trip cost estimate'}</h2>
+      <div className="budget-mode" role="group" aria-label="Cost mode">
+        <button type="button" aria-pressed={!previewing} disabled={!confirmed} onClick={()=>setMode('actual')}>Actual cost</button>
+        <button type="button" aria-pressed={previewing} onClick={showPreview}>Preview cost</button>
+      </div>
+    </div>
+    <p role="status">{!confirmed?'Actual cost becomes available after the first Yes. Preview any group size below.':
+      previewing?'Try a different group size or rates. Your preview is private and leaves RSVPs unchanged.':
+      'The split follows confirmed RSVPs. Gear, passes and unsaved lodging rates are estimates.'}</p>
+    <TripLodging poll={poll} save={saveStay} people={people} preview={previewing}/>
     <div className="budget-settings">
-      {confirmed?<label>Confirmed<input type="number" readOnly value={people}/></label>:
-        <label>Preview size<Amount label="Preview size" min={1} max={100} value={people} change={setPreview}/></label>}
-      <label>Nights<Amount label="Nights" max={365} value={nights} change={setNights}/></label>
-      <label>Ski days<Amount label="Ski days" max={30} value={days} change={setDays}/></label>
+      {previewing?<label>Preview size<Amount label="Preview size" min={1} max={100} value={people}
+        change={size=>setPreview({...settings,people:size})}/></label>:
+        <label>Confirmed<input type="number" readOnly value={people}/></label>}
+      <label>Nights<Amount label="Nights" max={365} value={nights} change={nights=>update({nights})}/></label>
+      <label>Ski days<Amount label="Ski days" max={30} value={days} change={days=>update({days})}/></label>
       <div className="budget-includes">
-        <label><input type="checkbox" checked={rental} onChange={e=>setRental(e.target.checked)}/>Ski or snowboard rentals</label>
-        <label><input type="checkbox" checked={lift} onChange={e=>setLift(e.target.checked)}/>Lift passes</label>
+        <label><input type="checkbox" checked={rental} onChange={e=>update({rental:e.target.checked})}/>Ski or snowboard rentals</label>
+        <label><input type="checkbox" checked={lift} onChange={e=>update({lift:e.target.checked})}/>Lift passes</label>
       </div>
     </div>
     <div className="budget-caption">
       <p>Editable rates are 2025–26 estimates. Adjust them to match your quotes.</p>
-      <button className="location" disabled={!Object.keys(edits).length} onClick={()=>setEdits({})}><RotateCcw size={14}/>Reset estimates</button>
+      <button className="location" disabled={!Object.keys(edits).length} onClick={()=>update({edits:{}})}><RotateCcw size={14}/>Reset estimates</button>
     </div>
     <div className="budget-scroll" tabIndex={0} role="region" aria-label="Resort costs, scroll horizontally for more mountains">
       <table aria-label="Estimated costs by resort" style={{'--count':columns.length} as CSSProperties}>
@@ -70,7 +90,7 @@ export function TripCosts({poll,saveStay}:{poll:Poll;saveStay?:SaveStay}){
           {columns.map(c=><th scope="col" key={c.id}>{c.name}</th>)}
         </tr></thead>
         <tbody>
-          <tr className="budget-person"><th scope="row">Per person{!confirmed&&<small>Preview</small>}</th>
+          <tr className="budget-person"><th scope="row">Per person<small>{previewing?'Preview':'Actual'} · {people}</small></th>
             {columns.map(c=><td key={c.id} className={hasDifference&&!c.extraPerPerson?'budget-best':''}>
               <strong>{money(c.cost.perPerson)}</strong>
               {hasDifference&&<small>{c.extraPerPerson?'+'+money(c.extraPerPerson)+' per person':'Lowest cost'}</small>}
@@ -85,7 +105,7 @@ export function TripCosts({poll,saveStay}:{poll:Poll;saveStay?:SaveStay}){
               {key==='lodging'&&c.sharedStay?<div className="stay-price">
                 <strong>{money(c.cost.lodgingPer)}</strong>
                 <small>per person</small>
-                <small>Airbnb · {money(c.cost.lodgingTotal)} total</small>
+                <small>Rental · {money(c.cost.lodgingTotal)} total</small>
               </div>:<>
                 {key==='lodging'&&lodging&&<small>Group / night</small>}
                 <div className="budget-rate"><span aria-hidden="true">$</span>
