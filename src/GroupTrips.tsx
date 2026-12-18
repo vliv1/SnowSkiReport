@@ -198,6 +198,7 @@ function Results({poll,watch}:Pick<HubProps,'watch'>&{poll:Poll}){
           <p>{v.days.map(dateText).join(' · ')}</p></div>)}
       </section>
     </div>
+    <CostEstimator poll={poll}/>
     <Comments poll={poll}/>
   </>
 }
@@ -205,15 +206,28 @@ function Results({poll,watch}:Pick<HubProps,'watch'>&{poll:Poll}){
 const money=(n:number)=>'$'+Math.round(n).toLocaleString()
 const clamp=(v:string,min:number,max:number)=>Math.max(min,Math.min(max,Math.round(+v||0)))
 
-function CostEstimator(){
-  const resorts=useResorts()
-  const [mountain,setMountain]=useState(resorts[0]?.name??'')
-  const [people,setPeople]=useState(4)
-  const [nights,setNights]=useState(2)
-  const [days,setDays]=useState(2)
+// Let the field be empty while someone retypes it, instead of snapping to the minimum on each keystroke.
+function NumberField({value,min,max,onChange}:{value:number;min:number;max:number;onChange:(n:number)=>void}){
+  const [text,setText]=useState(String(value))
+  useEffect(()=>setText(String(value)),[value])
+  return <input type="number" min={min} max={max} value={text} onBlur={()=>setText(String(value))}
+    onChange={e=>{
+      setText(e.target.value)
+      if(e.target.value.trim()!=='') onChange(clamp(e.target.value,min,max))
+    }}/>
+}
+
+function CostEstimator({poll}:{poll?:Poll}){
+  const available=useResorts()
+  const resorts=poll?.mountains??available
+  const [mountain,setMountain]=useState(()=>poll?combinations(poll)[0].area.name:resorts[0]?.name??'')
+  const [override,setPeople]=useState<number>()
+  const people=override??(poll?Math.max(1,poll.votes.length):4)
+  const [nights,setNights]=useState(()=>poll?(Date.parse(poll.end)-Date.parse(poll.start))/86400000:2)
+  const [days,setDays]=useState(poll?.days.length??2)
   const [rental,setRental]=useState(true)
   const [lift,setLift]=useState(true)
-  const [rates,setRates]=useState(()=>estimateFor(resorts[0]?.name??''))
+  const [rates,setRates]=useState(()=>estimateFor(mountain))
   function chooseMountain(name:string){
     setMountain(name)
     setRates(estimateFor(name)) // refresh the estimates to the chosen resort
@@ -223,13 +237,14 @@ function CostEstimator(){
   return <section className="hub-panel cost-estimator">
     <div className="tag">Budget</div>
     <h2>Trip cost estimate</h2>
+    {poll&&<p>Starts with the top mountain, one person per ballot (minimum one), nights between trip dates and all proposed ski days. Adjust for your plans. Changes are private and reset when you leave.</p>}
     <p>Rough per-person and group totals. These are estimates — live Airbnb and lift prices can’t be pulled in, so adjust each figure to match the listings and tickets you actually book. Food, travel and parking aren’t included.</p>
     <div className="hub-line">
       <label>Mountain<select value={mountain} onChange={e=>chooseMountain(e.target.value)}>
         {resorts.map(r=><option key={r.name}>{r.name}</option>)}</select></label>
-      <label>People<input type="number" min={1} max={50} value={people} onChange={e=>setPeople(clamp(e.target.value,1,50))}/></label>
-      <label>Nights<input type="number" min={0} max={30} value={nights} onChange={e=>setNights(clamp(e.target.value,0,30))}/></label>
-      <label>Ski days<input type="number" min={0} max={30} value={days} onChange={e=>setDays(clamp(e.target.value,0,30))}/></label>
+      <label>People<NumberField min={1} max={100} value={people} onChange={setPeople}/></label>
+      <label>Nights<NumberField min={0} max={365} value={nights} onChange={setNights}/></label>
+      <label>Ski days<NumberField min={0} max={30} value={days} onChange={setDays}/></label>
     </div>
     <h3>Which costs should we include?</h3>
     <p>Tap to include. Each is shown as an average per person.</p>
@@ -239,12 +254,12 @@ function CostEstimator(){
     </div>
     <h3>Estimated prices · edit to match your trip</h3>
     <div className="hub-line">
-      <label>Cabin / Airbnb per night<input type="number" min={0} max={5000} value={rates.lodging}
-        onChange={e=>setRates({...rates,lodging:clamp(e.target.value,0,5000)})}/></label>
-      {rental&&<label>Rental per person / day<input type="number" min={0} max={500} value={rates.rental}
-        onChange={e=>setRates({...rates,rental:clamp(e.target.value,0,500)})}/></label>}
-      {lift&&<label>Lift pass per person / day<input type="number" min={0} max={1000} value={rates.lift}
-        onChange={e=>setRates({...rates,lift:clamp(e.target.value,0,1000)})}/></label>}
+      <label>Cabin / Airbnb per night<NumberField min={0} max={5000} value={rates.lodging}
+        onChange={lodging=>setRates(r=>({...r,lodging}))}/></label>
+      {rental&&<label>Rental per person / day<NumberField min={0} max={500} value={rates.rental}
+        onChange={rental=>setRates(r=>({...r,rental}))}/></label>}
+      {lift&&<label>Lift pass per person / day<NumberField min={0} max={1000} value={rates.lift}
+        onChange={lift=>setRates(r=>({...r,lift}))}/></label>}
     </div>
     <div className="cost-summary">
       <div className="cost-head">
