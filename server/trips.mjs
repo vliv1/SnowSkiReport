@@ -54,15 +54,15 @@ export function parseComment(body){
   check(typeof text==='string'&&text.trim()&&text.length<=500&&!/[\x00-\x09\x0b-\x1f]/.test(text))
   return {name,text:text.trim(),at:new Date().toISOString()}
 }
-export function publicTrip({code,title,mountains,days,ballots,start_date,end_date,comments=[]}) {
-  return {code,title,mountains,days,start:start_date??days[0],end:end_date??days.at(-1),comments,votes:Object.values(ballots)}
+export function publicTrip({code,title,mountains,days,ballots,start_date,end_date,cancelled=false,comments=[]}) {
+  return {code,title,mountains,days,cancelled,start:start_date??days[0],end:end_date??days.at(-1),comments,votes:Object.values(ballots)}
 }
 export async function handleTrips(req,res) {
   const reply=(status,data)=>res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(data))
   const match=req.url.match(/^\/api\/trips(?:\/([A-F0-9]{12}))?$/)
   if(!match) return reply(404,null)
   const code=match[1], method=req.method
-  if(!(code?['GET','PUT','POST','DELETE']:['POST']).includes(method)) return reply(405,null)
+  if(!(code?['GET','PUT','POST','PATCH','DELETE']:['POST']).includes(method)) return reply(405,null)
   if(!allowed(req,method!=='GET')) return reply(429,null)
   let body
   if(method!=='GET'){
@@ -97,23 +97,30 @@ export async function handleTrips(req,res) {
     const [poll]=await sql`SELECT * FROM trip_polls WHERE code=${code} AND expires_at>now()`
     if(!poll) return reply(404,null)
     if(method==='GET') return reply(200,publicTrip(poll))
-    if(method==='DELETE'){
+    if(method==='DELETE'||method==='PATCH'){
       check(typeof body?.token==='string' && /^[a-f0-9]{64}$/.test(body.token))
       if(!poll.owner || createHash('sha256').update(body.token).digest('hex')!==poll.owner) return reply(403,null)
+      if(method==='PATCH'){
+        check(typeof body.cancelled==='boolean')
+        const [updated]=await sql`UPDATE trip_polls SET cancelled=${body.cancelled}
+          WHERE code=${code} AND owner=${poll.owner} AND expires_at>now() RETURNING *`
+        return updated?reply(200,publicTrip(updated)):reply(404,null)
+      }
       await sql`DELETE FROM trip_polls WHERE code=${code} AND owner=${poll.owner}`
       return reply(200,{code,deleted:true})
     }
+    if(poll.cancelled)return reply(423,null)
     if(method==='POST'){
       const comment=parseComment(body)
       const [updated]=await sql`UPDATE trip_polls SET comments=comments || ${JSON.stringify([comment])}::jsonb
-        WHERE code=${code} AND expires_at>now() AND jsonb_array_length(comments)<200 RETURNING *`
+        WHERE code=${code} AND expires_at>now() AND NOT cancelled AND jsonb_array_length(comments)<200 RETURNING *`
       return updated?reply(201,publicTrip(updated)):reply(409,null)
     }
     const {key,vote}=parseVote(body,poll)
     // Merge on the database row so simultaneous submissions cannot lose one another.
     const [next]=await sql`UPDATE trip_polls SET ballots=ballots || ${JSON.stringify({[key]:vote})}::jsonb
       WHERE code=${code} AND expires_at>now()
-      AND (ballots ? ${key} OR (SELECT count(*) FROM jsonb_object_keys(ballots))<100) RETURNING *`
+      AND NOT cancelled AND (ballots ? ${key} OR (SELECT count(*) FROM jsonb_object_keys(ballots))<100) RETURNING *`
     return next ? reply(200,publicTrip(next)) : reply(409,null)
   }catch(e){
     if(e.message==='Invalid poll input') return reply(400,null)

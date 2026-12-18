@@ -20,7 +20,7 @@ async function request(code='',body?:unknown,method=code?'PUT':'POST'):Promise<P
     method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
   }:{cache:'no-store'})
   if(!res.ok) throw new PollError(res.status,({
-    400:'Check the name, mountains and dates.',403:'Only the trip’s creator can delete it.',
+    400:'Check the name, mountains and dates.',403:'Only the trip’s creator can manage it.',423:'This trip has been cancelled.',
     404:'This code is incorrect or the poll has expired.',
     409:'This poll is full.',429:'Too many requests. Try again in a minute.'
   } as Record<number,string>)[res.status]??'Group trips are unavailable. Please retry.')
@@ -47,6 +47,7 @@ function Create({join}:{join:(code:string)=>void}){
     setError('')
     try{
       const owner=Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('')
+      if(!storeLocal('slope.trip.storageCheck',true)) throw Error('Enable browser storage to keep your trip controls.')
       const poll=await request('',{title,mountains,days,start,end,owner})
       storeLocal(ownerKey(poll.code),owner)
       client.setQueryData(['poll',poll.code],poll)
@@ -56,7 +57,7 @@ function Create({join}:{join:(code:string)=>void}){
   }
   return <section className="hub-panel">
     <h2>Plan a group trip</h2>
-    <p>Pick a few options, then invite friends to vote. No accounts needed.</p>
+    <p>Pick a few options, then invite friends to vote. Use this same browser to cancel, reopen or delete your trip. Clearing site data removes those controls.</p>
     <label>Trip name<input maxLength={72} placeholder="Weekend on the slopes" value={title} onChange={e=>setTitle(e.target.value)}/></label>
     <h3>Mountains · {mountains.length}/10</h3>
     <div className="hub-options">{resorts.map(r=>{
@@ -164,6 +165,11 @@ function Comments({poll}:{poll:Poll}){
 
 function Results({poll,watch}:Pick<HubProps,'watch'>&{poll:Poll}){
   const [message,say]=useState('')
+  if(poll.cancelled)return <section className="hub-panel" role="status">
+    <div className="tag">Trip cancelled</div>
+    <h2>{poll.title}</h2>
+    <p>The organizer cancelled this trip. Voting and comments are closed. This invite will work again if the organizer reopens the trip.</p>
+  </section>
   const url=location.origin+location.pathname+'#trip='+poll.code
   const best=combinations(poll)
   return <>
@@ -217,14 +223,13 @@ function NumberField({value,min,max,onChange}:{value:number;min:number;max:numbe
     }}/>
 }
 
-function CostEstimator({poll}:{poll?:Poll}){
-  const available=useResorts()
-  const resorts=poll?.mountains??available
-  const [mountain,setMountain]=useState(()=>poll?combinations(poll)[0].area.name:resorts[0]?.name??'')
+function CostEstimator({poll}:{poll:Poll}){
+  const resorts=poll.mountains
+  const [mountain,setMountain]=useState(()=>combinations(poll)[0].area.name)
   const [override,setPeople]=useState<number>()
-  const people=override??(poll?Math.max(1,poll.votes.length):4)
-  const [nights,setNights]=useState(()=>poll?(Date.parse(poll.end)-Date.parse(poll.start))/86400000:2)
-  const [days,setDays]=useState(poll?.days.length??2)
+  const people=override??Math.max(1,poll.votes.length)
+  const [nights,setNights]=useState(()=>(Date.parse(poll.end)-Date.parse(poll.start))/86400000)
+  const [days,setDays]=useState(poll.days.length)
   const [rental,setRental]=useState(true)
   const [lift,setLift]=useState(true)
   const [rates,setRates]=useState(()=>estimateFor(mountain))
@@ -288,10 +293,23 @@ export default function GroupTrips({watch}:HubProps){
   const [deleteError,setDeleteError]=useState('')
   function join(id:string){
     history.replaceState(history.state,'',location.pathname+location.search+(id?'#trip='+id:''))
+    setDeleteError('')
     setCode(id)
   }
+  async function changeStatus(cancelled:boolean){
+    const question=cancelled?'Cancel this trip for everyone? Votes and comments will be kept so you can reopen it.':'Reopen voting and comments for everyone with the original link?'
+    if(!window.confirm(question))return
+    setDeleting(true)
+    setDeleteError('')
+    try{
+      const updated=await request(code,{token:readLocal<string>(ownerKey(code),''),cancelled},'PATCH')
+      await client.cancelQueries({queryKey:['poll',code]})
+      client.setQueryData(['poll',code],updated)
+    }catch(e){setDeleteError((e as Error).message)}
+    finally{setDeleting(false)}
+  }
   async function removeTrip(){
-    if(!window.confirm('Delete this group trip for everyone? This can’t be undone.')) return
+    if(!window.confirm('Permanently delete this trip, votes and comments for everyone? This can’t be undone.')) return
     setDeleting(true)
     setDeleteError('')
     try{
@@ -309,7 +327,13 @@ export default function GroupTrips({watch}:HubProps){
   if(code)return <>
     <div className="hub-line">
       <button className="location" onClick={()=>join('')}>← All group trips</button>
-      {owns&&poll.data&&<button className="location" disabled={deleting} onClick={removeTrip}><Trash2/> {deleting?'Deleting…':'Delete trip'}</button>}
+      {owns&&poll.data&&!poll.error&&<>
+        <span className="tag">Organizer</span>
+        <button className="location" disabled={deleting} onClick={()=>changeStatus(!poll.data.cancelled)}>
+          {poll.data.cancelled?'Reopen trip':'Cancel trip'}
+        </button>
+        <button className="location" disabled={deleting} onClick={removeTrip}><Trash2/> Delete trip</button>
+      </>}
     </div>
     {deleteError&&<p role="alert">{deleteError}</p>}
     {poll.isPending&&<p>Opening trip…</p>}
@@ -329,6 +353,6 @@ export default function GroupTrips({watch}:HubProps){
           <div className="hub-options">{recent.map(c=><button key={c} onClick={()=>join(c)}>{c}</button>)}</div></>}
       </section>
     </div>
-    <CostEstimator/>
+
   </>
 }
