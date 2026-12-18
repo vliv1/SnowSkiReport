@@ -1,6 +1,7 @@
 import {useEffect,useState} from 'react'
 import {useQuery,useQueryClient} from '@tanstack/react-query'
-import {Copy,Pencil,Trash2,UserRound,Users} from 'lucide-react'
+import {CalendarPlus,Copy,Pencil,Trash2,UserRound,Users} from 'lucide-react'
+import {downloadIcs} from './ics'
 import {useResorts} from './ActiveResorts'
 import {toResort} from './directory'
 import sources from './sources.json'
@@ -253,7 +254,11 @@ function Results({poll,watch,saveStay}:Pick<HubProps,'watch'>&{poll:Poll;saveSta
             <div className="trip-scroll">{best.filter(x=>x.count===best[0].count).map(({area,date,count})=><div className="hub-row" key={area.id+date}>
               <strong>{area.name} · {count}/{voters}</strong>
               <p>{dateText(date)}</p>
-              {date>=today()&&<button className="location" onClick={()=>watch({resort:toResort(area),date,buffer:30,maxMinutes:300})}>Watch this trip</button>}
+              {date>=today()&&<div className="hub-line">
+                <button className="location" onClick={()=>watch({resort:toResort(area),date,buffer:30,maxMinutes:300})}>Watch this trip</button>
+                <button className="location" onClick={()=>downloadIcs({title:poll.title+' · '+area.name,date,
+                  location:area.name+', '+area.region,description:'Group trip on SlopeSync · '+url})}><CalendarPlus size={15}/> Add to calendar</button>
+              </div>}
             </div>)}</div>}
         </section>
         <Comments poll={poll}/>

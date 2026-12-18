@@ -5,6 +5,8 @@ import {CalendarDays, Radar, ArrowUpRight, Users, BellRing} from 'lucide-react'
 import {miles, type Resort} from './resorts'
 import {legend, useForecasts, WeekendPlanner, TripHub} from './features'
 import {defaults, evaluate, type Preferences} from './scoring'
+import {loadPass, savePass, passOf, passLabels, type Pass} from './passes'
+import {loadLevel, saveLevel, suitsLevel, dominant, levelLabels, type Level} from './ability'
 
 const controls = [
   ['days','Forecast window',[1,3,5,7],' days'],
@@ -45,6 +47,10 @@ export function Planner({point,nearby,open,saved}:Props){
   const [temporary,warn]=useState(false)
   const [sort,rank]=useState<'snow'|'match'|'trip'>('snow')
   const [onlySaved,limit]=useState(false)
+  const [pass,setPass]=useState(loadPass)
+  const [level,setLevel]=useState(loadLevel)
+  function choosePass(p:Pass|''){setPass(p);savePass(p)}
+  function chooseLevel(l:Level|''){setLevel(l);saveLevel(l)}
   const [selected,pick]=useState<string[]>([])
   function change(next:Preferences){
     set(next)
@@ -58,7 +64,7 @@ export function Planner({point,nearby,open,saved}:Props){
     return {r,data,pending,distance,score}
   })
   const by=sort==='trip'&&!point?'snow':sort
-  const ranked=rows.filter(({r})=>!onlySaved||saved.includes(r.name))
+  const ranked=rows.filter(({r})=>(!onlySaved||saved.includes(r.name))&&(!pass||passOf(r.name)===pass)&&(!level||suitsLevel(r.name,level)))
     .sort((a,b)=>(b.score?.[by]??-1)-(a.score?.[by]??-1))
   const max=Math.max(1,...ranked.flatMap(row=>row.score?.days.map(d=>d.inches)??[]))
   const compare=rows.filter(({r})=>selected.includes(r.name))
@@ -101,6 +107,14 @@ export function Planner({point,nearby,open,saved}:Props){
         <option value="snow">Most snow</option><option value="match">Mountain Match</option>
         <option value="trip" disabled={!point}>Distance fit</option>
       </select>
+      <select aria-label="Season pass" value={pass} onChange={e=>choosePass(e.target.value as Pass|'')}>
+        <option value="">Any pass</option>
+        <option value="epic">Epic</option><option value="ikon">Ikon</option><option value="indy">Indy</option>
+      </select>
+      <select aria-label="Ability level" value={level} onChange={e=>chooseLevel(e.target.value as Level|'')}>
+        <option value="">Any level</option>
+        <option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option>
+      </select>
       <button className="location" aria-pressed={onlySaved} onClick={()=>limit(!onlySaved)}>My Mountains only {onlySaved?'✓':''}</button>
       {!point&&<button className="location" onClick={nearby}>Use location for distance scores</button>}
     </div>
@@ -115,12 +129,17 @@ export function Planner({point,nearby,open,saved}:Props){
               distance!=null?distance+' mi':null,score?.match,score?.trip][i]??'—'}</td>)}</tr>)}</tbody></table></div>}
     </section>}
     <div className="flex items-center justify-between gap-3 my-5"><h2>Mountain outlook</h2><small>Compare up to three · {selected.length}/3</small></div>
-    {!ranked.length&&<p>Bookmark a resort in Discover or turn off My Mountains only.</p>}
+    {!ranked.length&&<p>{pass||level?'No monitored mountains match these filters. Clear the pass or level filter, or add resorts in Discover.':'Bookmark a resort in Discover or turn off My Mountains only.'}</p>}
     {ranked.map(({r,data,score,distance,pending})=>{
       const checked=selected.includes(r.name)
+      const rPass=passOf(r.name),rLevel=dominant(r.name)
       return <article key={r.name} className="outlook">
         <div><button className="flex items-center gap-1 font-semibold text-left" onClick={()=>open(r)}>{r.name}<ArrowUpRight/></button>
-          <small>{distance==null?r.region:distance+' mi straight-line'}</small></div>
+          <small>{distance==null?r.region:distance+' mi straight-line'}</small>
+          {(rPass||rLevel)&&<div className="resort-tags">
+            {rPass&&<span className={'pass-badge pass-'+rPass}>{passLabels[rPass]}</span>}
+            {rLevel&&<span className="level-badge">{levelLabels[rLevel]} terrain</span>}
+          </div>}</div>
         {score&&data?<><div className="flex items-end gap-1 min-w-0">
           {score.days.map(d=><div className="day" key={d.day}>{d.inches}″
             <div style={{height:Math.max(2,d.inches/max*42),opacity:d.inches?1:0.25}}/><small>{d.day}</small></div>)}
