@@ -5,7 +5,7 @@ import {useResorts} from './ActiveResorts'
 import {toResort} from './directory'
 import sources from './sources.json'
 import {combinations,dateText,today,readLocal,storeLocal,type Poll,type Vote,type HubProps} from './tripTools'
-import {estimateFor,tripCost} from './costs'
+import {TripCosts} from './TripCosts'
 
 const recentKey='slope.group.recent'
 const ownerKey=(code:string)=>'slope.trip.owner.'+code
@@ -208,82 +208,9 @@ function Results({poll,watch}:Pick<HubProps,'watch'>&{poll:Poll}){
           <p>{v.days.map(dateText).join(' · ')}</p></div>)}
       </section>
     </div>
-    <CostEstimator poll={poll}/>
+    <TripCosts key={poll.code} poll={poll}/>
     <Comments poll={poll}/>
   </>
-}
-
-const money=(n:number)=>'$'+Math.round(n).toLocaleString()
-const clamp=(v:string,min:number,max:number)=>Math.max(min,Math.min(max,Math.round(+v||0)))
-
-// Let the field be empty while someone retypes it, instead of snapping to the minimum on each keystroke.
-function NumberField({value,min,max,onChange}:{value:number;min:number;max:number;onChange:(n:number)=>void}){
-  const [text,setText]=useState(String(value))
-  useEffect(()=>setText(String(value)),[value])
-  return <input type="number" min={min} max={max} value={text} onBlur={()=>setText(String(value))}
-    onChange={e=>{
-      setText(e.target.value)
-      if(e.target.value.trim()!=='') onChange(clamp(e.target.value,min,max))
-    }}/>
-}
-
-function CostEstimator({poll}:{poll:Poll}){
-  const resorts=poll.mountains
-  const [mountain,setMountain]=useState(()=>combinations(poll)[0].area.name)
-  const [override,setPeople]=useState<number>()
-  const people=override??Math.max(1,poll.votes.length)
-  const [nights,setNights]=useState(()=>(Date.parse(poll.end)-Date.parse(poll.start))/86400000)
-  const [days,setDays]=useState(poll.days.length)
-  const [rental,setRental]=useState(true)
-  const [lift,setLift]=useState(true)
-  const [rates,setRates]=useState(()=>estimateFor(mountain))
-  function chooseMountain(name:string){
-    setMountain(name)
-    setRates(estimateFor(name)) // refresh the estimates to the chosen resort
-  }
-  const cost=tripCost({people,nights,days,rental,lift,
-    lodging:rates.lodging,liftRate:rates.lift,rentalRate:rates.rental})
-  return <section className="hub-panel cost-estimator">
-    <div className="tag">Budget</div>
-    <h2>Trip cost estimate</h2>
-    {poll&&<p>Starts with the top mountain, one person per ballot (minimum one), nights between trip dates and all proposed ski days. Adjust for your plans. Changes are private and reset when you leave.</p>}
-    <p>Rough per-person and group totals. These are estimates — live Airbnb and lift prices can’t be pulled in, so adjust each figure to match the listings and tickets you actually book. Food, travel and parking aren’t included.</p>
-    <div className="hub-line">
-      <label>Mountain<select value={mountain} onChange={e=>chooseMountain(e.target.value)}>
-        {resorts.map(r=><option key={r.name}>{r.name}</option>)}</select></label>
-      <label>People<NumberField min={1} max={100} value={people} onChange={setPeople}/></label>
-      <label>Nights<NumberField min={0} max={365} value={nights} onChange={setNights}/></label>
-      <label>Ski days<NumberField min={0} max={30} value={days} onChange={setDays}/></label>
-    </div>
-    <h3>Which costs should we include?</h3>
-    <p>Tap to include. Each is shown as an average per person.</p>
-    <div className="hub-options">
-      <button aria-pressed={rental} onClick={()=>setRental(!rental)}>Renting skis or a snowboard · {money(rates.rental)}/day</button>
-      <button aria-pressed={lift} onClick={()=>setLift(!lift)}>Lift pass · {money(rates.lift)}/day</button>
-    </div>
-    <h3>Estimated prices · edit to match your trip</h3>
-    <div className="hub-line">
-      <label>Cabin / Airbnb per night<NumberField min={0} max={5000} value={rates.lodging}
-        onChange={lodging=>setRates(r=>({...r,lodging}))}/></label>
-      {rental&&<label>Rental per person / day<NumberField min={0} max={500} value={rates.rental}
-        onChange={rental=>setRates(r=>({...r,rental}))}/></label>}
-      {lift&&<label>Lift pass per person / day<NumberField min={0} max={1000} value={rates.lift}
-        onChange={lift=>setRates(r=>({...r,lift}))}/></label>}
-    </div>
-    <div className="cost-summary">
-      <div className="cost-head">
-        <div><small>Average per person</small><b>{money(cost.perPerson)}</b></div>
-        <div><small>Trip total · {people} {people===1?'person':'people'}</small><b>{money(cost.total)}</b></div>
-      </div>
-      <dl className="cost-lines">
-        <div><dt>Cabin / Airbnb · {nights} {nights===1?'night':'nights'}</dt>
-          <dd>{money(cost.lodgingTotal)} total · {money(cost.lodgingPer)}/person</dd></div>
-        {rental&&<div><dt>Gear rental · {days} {days===1?'day':'days'}</dt><dd>{money(cost.rentalPer)}/person</dd></div>}
-        {lift&&<div><dt>Lift pass · {days} {days===1?'day':'days'}</dt><dd>{money(cost.liftPer)}/person</dd></div>}
-      </dl>
-    </div>
-    <p>Lodging splits evenly across your group; rentals and lift passes are counted per person.</p>
-  </section>
 }
 
 export default function GroupTrips({watch}:HubProps){

@@ -46,5 +46,20 @@ export function tripCost(input: CostInput): CostBreakdown {
   const rentalPer = input.rental ? input.rentalRate * days : 0
   const liftPer = input.lift ? input.liftRate * days : 0
   const perPerson = lodgingPer + rentalPer + liftPer
-  return {lodgingTotal, lodgingPer, rentalPer, liftPer, perPerson, total: perPerson * people}
+  return {lodgingTotal, lodgingPer, rentalPer, liftPer, perPerson, total: lodgingTotal + people * (rentalPer + liftPer)}
+}
+
+export type CostSettings = Pick<CostInput,'people'|'nights'|'days'|'rental'|'lift'>
+export type PriceEdits = Record<string, Partial<CostEstimate>>
+
+export function compareTripCosts(
+  mountains: {id:string; name:string}[], settings: CostSettings, edits: PriceEdits
+) {
+  const columns = mountains.map(({id,name}) => {
+    const rates = {...estimateFor(name), ...edits[id]}
+    const cost = tripCost({...settings, lodging:rates.lodging, liftRate:rates.lift, rentalRate:rates.rental})
+    return {id,name,rates,cost}
+  })
+  const lowest = Math.min(...columns.map(c => c.cost.total))
+  return columns.map(c => ({...c, extraPerPerson:(c.cost.total-lowest)/Math.max(1,settings.people)}))
 }
