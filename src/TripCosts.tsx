@@ -31,6 +31,7 @@ type Calculator=Omit<CostSettings,'people'>&{edits:PriceEdits}
 export function TripCosts({poll,saveStay}:{poll:Poll;saveStay?:SaveStay}){
   const {lodging}=poll
   const [requested,setMode]=useState<BudgetMode>('actual')
+  const [atEnd,setAtEnd]=useState(false)
   const [actual,setActual]=useState<Calculator>(()=>({
     nights:(Date.parse(poll.end)-Date.parse(poll.start))/86400000,
     days:poll.days.length,rental:true,lift:true,edits:{}
@@ -84,7 +85,9 @@ export function TripCosts({poll,saveStay}:{poll:Poll;saveStay?:SaveStay}){
       <p>Editable rates are 2025–26 estimates. Adjust them to match your quotes.</p>
       <button className="location" disabled={!Object.keys(edits).length} onClick={()=>update({edits:{}})}><RotateCcw size={14}/>Reset estimates</button>
     </div>
-    <div className="budget-scroll" tabIndex={0} role="region" aria-label="Resort costs, scroll horizontally for more mountains">
+    <div className={'budget-scroll-wrap'+(columns.length>2&&!atEnd?' is-scrollable':'')}>
+    <div className="budget-scroll" tabIndex={0} role="region" aria-label="Resort costs, scroll horizontally for more mountains"
+      onScroll={e=>{const el=e.currentTarget;setAtEnd(el.scrollLeft+el.clientWidth>=el.scrollWidth-4)}}>
       <table aria-label="Estimated costs by resort" style={{'--count':columns.length} as CSSProperties}>
         <thead><tr><th scope="col">Mountain<small>{columns.length} selected</small></th>
           {columns.map(c=><th scope="col" key={c.id}>{c.name}</th>)}
@@ -118,6 +121,7 @@ export function TripCosts({poll,saveStay}:{poll:Poll;saveStay?:SaveStay}){
           </tr>)}
         </tbody>
       </table>
+    </div>
     </div>
     <p>Food, travel and parking are excluded. Only the organizer’s saved lodging is shared. Other calculator changes reset when you leave.</p>
   </section>

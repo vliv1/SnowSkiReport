@@ -32,7 +32,7 @@ async function request(code='',body?:unknown,method=code?'PUT':'POST'):Promise<P
 function Create({join}:{join:(code:string)=>void}){
   const resorts=useResorts()
   const options=resorts.map(r=>({id:r.id??(sources as Record<string,string[]>)[r.name][0],name:r.name}))
-  const [title,setTitle]=useState('')
+  const [title,setTitle]=useState('Weekend on the slopes')
   const [organizer,setOrganizer]=useState('')
   const [mountains,setMountains]=useState<string[]>([])
   const [found,setFound]=useState(false)
@@ -104,7 +104,15 @@ function Create({join}:{join:(code:string)=>void}){
       </div>
       {found?<StayFields draft={stay} change={editStay} mountains={options.filter(r=>mountains.includes(r.id))}/>:<small>You can add the cost later in the trip budget.</small>}
     </section>
-    <button className="primary" disabled={busy||(found&&!lodging)||!title.trim()||!organizer.trim()||!days.length||!mountains.length} onClick={create}>{busy?'Creating…':'Create invite code'}</button>
+    {(() => {
+      const missing=!title.trim()?'Add a trip name.':!organizer.trim()?'Add an organizer name so people know who invited them.'
+        :!mountains.length?'Pick at least one mountain.':!days.length?'Choose at least one ski day.'
+        :found&&!lodging?'Add the rental cost, or switch to “Not yet”.':''
+      return <>
+        <button className="primary" disabled={busy||!!missing} onClick={create}>{busy?'Creating…':'Create invite code'}</button>
+        {missing&&!busy&&<small className="hub-hint" role="status">{missing}</small>}
+      </>
+    })()}
     {error&&<p role="alert">{error}</p>}
   </section>
 }
@@ -269,8 +277,14 @@ export default function GroupTrips({watch}:HubProps){
   const [managing,setManaging]=useState(false)
   const [manageError,setManageError]=useState('')
   const [draft,setDraft]=useState<string|null>(null)
+  const [pending,setPending]=useState<''|'delete'|'cancel'|'reopen'>('')
+  // Drop the #trip hash when leaving group trips so a copied URL never points at a closed trip.
+  useEffect(()=>()=>{
+    if(location.hash.startsWith('#trip=')) history.replaceState(history.state,'',location.pathname+location.search)
+  },[])
   function join(id:string){
     setDraft(null)
+    setPending('')
     history.replaceState(history.state,'',location.pathname+location.search+(id?'#trip='+id:''))
     setManageError('')
     setCode(id)
@@ -281,9 +295,11 @@ export default function GroupTrips({watch}:HubProps){
     await client.cancelQueries({queryKey:['poll',code]})
     client.setQueryData(['poll',code],updated)
   }
-  async function changeStatus(cancelled:boolean){
-    const question=cancelled?'Cancel this trip for everyone? Votes and comments will be kept so you can reopen it.':'Reopen voting and comments for everyone with the original link?'
-    if(window.confirm(question))await updateTrip({cancelled})
+  async function confirmPending(){
+    const action=pending
+    if(action==='delete')await removeTrip()
+    else if(action)await updateTrip({cancelled:action==='cancel'})
+    setPending('')
   }
   async function updateTrip(change:{organizer:string}|{cancelled:boolean}){
     setManaging(true)
@@ -295,7 +311,6 @@ export default function GroupTrips({watch}:HubProps){
     finally{setManaging(false)}
   }
   async function removeTrip(){
-    if(!window.confirm('Permanently delete this trip, votes and comments for everyone? This can’t be undone.')) return
     setManaging(true)
     setManageError('')
     try{
@@ -316,10 +331,10 @@ export default function GroupTrips({watch}:HubProps){
     <div className="trip-toolbar">
       <button className="location" disabled={managing} onClick={()=>join('')}>← All group trips</button>
       {owns&&poll.data&&!poll.error&&<div className="organizer-actions">
-        <button className="location" disabled={managing} onClick={()=>changeStatus(!poll.data.cancelled)}>
+        <button className="location" disabled={managing} aria-expanded={!!pending} onClick={()=>setPending(poll.data.cancelled?'reopen':'cancel')}>
           {poll.data.cancelled?'Reopen trip':'Cancel trip'}
         </button>
-        <button className="location" disabled={managing} onClick={removeTrip}><Trash2/> Delete trip</button>
+        <button className="location" disabled={managing} aria-expanded={pending==='delete'} onClick={()=>setPending('delete')}><Trash2/> Delete trip</button>
       </div>}
       {poll.data&&!poll.error&&(owns||poll.data.organizer)&&<div className="trip-organizer">
         <UserRound aria-hidden="true"/>
@@ -333,6 +348,17 @@ export default function GroupTrips({watch}:HubProps){
         </button>}
       </div>}
     </div>
+    {owns&&poll.data&&!poll.error&&pending&&<div className="hub-panel trip-confirm" role="alertdialog" aria-label="Confirm change">
+      <p>{pending==='delete'?'Permanently delete this trip, votes and comments for everyone? This can’t be undone.'
+        :pending==='cancel'?'Cancel this trip for everyone? Votes and comments are kept so you can reopen it later.'
+        :'Reopen voting and comments for everyone with the original link?'}</p>
+      <div className="hub-line">
+        <button className={pending==='delete'?'primary danger':'primary'} disabled={managing} onClick={()=>void confirmPending()}>
+          {managing?'Working…':pending==='delete'?'Delete trip':pending==='cancel'?'Cancel trip':'Reopen trip'}
+        </button>
+        <button type="button" className="location" disabled={managing} onClick={()=>setPending('')}>Never mind</button>
+      </div>
+    </div>}
     {owns&&poll.data&&!poll.error&&draft!==null&&<form className="hub-panel organizer-edit"
       onSubmit={e=>{e.preventDefault();void updateTrip({organizer:draft.trim()})}}>
       <div className="hub-line">

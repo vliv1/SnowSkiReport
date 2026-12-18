@@ -15,6 +15,8 @@
 .budget-caption{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:10px;margin:16px 0 12px}
 .trip-costs .budget-caption p{margin:0}
 .budget-caption button{font-size:13px;padding:8px 12px}
+.budget-scroll-wrap{position:relative}
+.budget-scroll-wrap.is-scrollable::after{content:'';position:absolute;top:0;bottom:0;right:0;width:42px;pointer-events:none;border-radius:0 16px 16px 0;background:linear-gradient(to right,transparent,#09172bee)}
 .budget-scroll{overflow-x:auto;border:var(--edge);border-radius:16px;scrollbar-color:#567ea3 #0b182d;background:#09172b}
 .budget-scroll:focus-visible{outline:2px solid #7be0ff}
 .budget-scroll table{table-layout:fixed;--first:155px;--resort:185px;min-width:calc(var(--first) + var(--count) * var(--resort));border-collapse:separate;border-spacing:0;width:100%;text-align:center;font-size:15px;font-variant-numeric:tabular-nums}

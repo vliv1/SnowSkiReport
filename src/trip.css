@@ -52,6 +52,13 @@
   .organizer-actions .location{flex:1}
 }
 
+.hub-hint{display:block;margin-top:10px;color:#ffd9a2;font-size:13px}
+.trip-confirm{border-color:#f0a98a55;margin:4px 0 2px}
+.trip-confirm p{margin:0 0 4px;color:#f3dcc6}
+.trip-confirm .hub-line{margin:10px 0 0}
+.primary.danger{background:#e45c43;border-color:#e45c43;color:#fff}
+.primary.danger:hover{background:#f06b52}
+
 /* Make code entry reachable without scrolling through the entire creation form. */
 @media(max-width:780px){
   .group-entry .join-trip{grid-row:1}

@@ -129,7 +129,8 @@ function Watches(props:HubProps){
         <button className="primary"><BellRing/> Watch trip</button>
       </form>
       {failed&&<p role="alert">Storage unavailable. Watches will only last until you leave this view.</p>}
-      <div className="hub-options">{list.map(w=><button key={id(w)} aria-pressed={w===selected} onClick={()=>select(w)}>{w.resort.name} · {dateText(w.date)}</button>)}</div>
+      {list.length>0?<div className="hub-options">{list.map(w=><button key={id(w)} aria-pressed={w===selected} onClick={()=>select(w)}>{w.resort.name} · {dateText(w.date)}</button>)}</div>
+        :<p>No trips watched yet. Pick a mountain and ski date above, or tap “Watch this trip” on a weekend pick or group-trip match.</p>}
     </section>
     {selected&&<>
       <Detail key={id(selected)} {...props} trip={selected}/>
