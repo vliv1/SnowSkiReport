@@ -41,7 +41,7 @@ export function Trails({name,stars,initial}:{name:string;stars:Stars;initial:str
   const [level,rate]=useState('')
   const [state,filter]=useState('')
   const [search,find]=useState('')
-  const {data,pending}=useReport(p.key)
+  const {data,pending,retry,retrying}=useReport(p.key)
   const report=operations(data)
   const visible=p.trails.map(t=>({...t,state:report.status(t.name)})).filter(t=>
     (!level||t.level===level)&&(!state||t.state===state)&&t.name.toLowerCase().includes(search.trim().toLowerCase()))
@@ -57,6 +57,7 @@ export function Trails({name,stars,initial}:{name:string;stars:Stars;initial:str
     {pending?<p>Checking resort report…</p>:report.total?
       <p>{report.total.open} of {report.total.total} open · {data?.summary?'Resort total':'Reported entries'}</p>:
       <p>Current operations unverified. Check the resort directly.</p>}
+    {retry&&<button className="location" disabled={retrying} onClick={retry}>{retrying?'Checking…':'Retry trail report'}</button>}
     {data&&<small>Checked {new Date(data.checked).toLocaleString()} · {data.published?'Source timestamp '+new Date(data.published).toLocaleString():'Undated report'}{!report.fresh?' · Status withheld':''}</small>}
     <p>Partial coverage · Community routes and ratings. Follow posted signs and official maps.</p>
     <div className="grid grid-cols-2 gap-2 my-3">

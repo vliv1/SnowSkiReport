@@ -67,7 +67,7 @@ function cached(key, load) {
 export function reportPage(url) {
   return cached(url, async () => {
     const response = await fetch(url, {signal: AbortSignal.timeout(12000)})
-    if (!response.ok) throw Error('Unavailable')
+    if (!response.ok) throw Object.assign(Error('Unavailable'), {upstreamStatus: response.status})
     return {html: await response.text(), checked: Date.now()}
   })
 }

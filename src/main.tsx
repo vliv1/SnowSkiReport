@@ -1,6 +1,6 @@
 import { useState, useMemo, useRef, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
-import { MountainSnow, Radar, Bookmark, Compass, LocateFixed, ArrowUpRight, Search, MapPin, Globe2, Plus, X, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Activity, MountainSnow, Radar, Bookmark, Compass, LocateFixed, ArrowUpRight, Search, MapPin, Globe2, Plus, X, ChevronLeft, ChevronRight } from 'lucide-react'
 import {miles, resorts as featuredResorts, type Resort} from './resorts'
 import {ActiveResorts} from './ActiveResorts'
 import {restoreAdditions, type DirectoryState} from './directory'
@@ -102,7 +102,11 @@ function Home({directory,setAdditions}:{directory:DirectoryState;setAdditions:(n
   const saved=useMemo(()=>[...originals,...additions.map(r=>r.name)],[originals,additions])
   const field=useRef<HTMLInputElement>(null)
   const initialPulse = new URLSearchParams(location.search).get('pulse')
-  const [page, navigate] = useState<'discover'|'planner'|'pulse'>(!demo && location.hash.startsWith('#trip=')?'planner':initialPulse!==null?'pulse':'discover')
+  const [page, setPage] = useState<'discover'|'planner'|'pulse'>(!demo && location.hash.startsWith('#trip=')?'planner':initialPulse!==null?'pulse':'discover')
+  function navigate(next:typeof page){
+    setPage(next)
+    window.scrollTo({top:0, left:0, behavior:'instant'})
+  }
   const [inviteVersion,reopen]=useState(0)
   useEffect(()=>{
     function onInvite(){
@@ -118,6 +122,7 @@ function Home({directory,setAdditions}:{directory:DirectoryState;setAdditions:(n
   const [mine, filter] = useState(false)
   const [query, search] = useState('')
   const worldwide=!demo && !mine && !!query.trim()
+  const emptyWatchlist=!demo && mine && !saved.length && !query
   const [index, select] = useState(0)
   const stars = useStars()
   const [initial, setInitial] = useState<string>()
@@ -136,7 +141,7 @@ function Home({directory,setAdditions}:{directory:DirectoryState;setAdditions:(n
     return score?[{r,score}]:[]
   }).sort((a,b)=>(b.score.trip??b.score.match)-(a.score.trip??a.score.match))
   const best=picks[0]
-  const featured = list[index % list.length]
+  const featured = list.length ? list[index % list.length] : undefined
   function toggle(r:Resort) {
     const active=saved.includes(r.name)
     function persist(key:string,next:string[]|Resort[]){
@@ -160,6 +165,7 @@ function Home({directory,setAdditions}:{directory:DirectoryState;setAdditions:(n
   }
   function findMountain(){
     filter(false)
+    setMap(false)
     search('')
     select(0)
     requestAnimationFrame(()=>{field.current?.focus();field.current?.scrollIntoView({block:'center'})})
@@ -175,10 +181,10 @@ function Home({directory,setAdditions}:{directory:DirectoryState;setAdditions:(n
     <header><div className="wrap flex items-center justify-between gap-4 flex-wrap">
       <strong className="flex items-center gap-2"><MountainSnow size={34} />SlopeSync</strong>
       <nav className="flex gap-6">{['Discover', 'My Mountains'].map((label, i) =>
-        <button key={label} aria-pressed={page==='discover' && mine === !!i} onClick={() => { navigate('discover'); filter(!!i); select(0); search('') }}>
+        <button key={label} aria-pressed={page==='discover' && mine === !!i} onClick={() => { navigate('discover'); filter(!!i); setMap(false); select(0); search('') }}>
           {i ? <Bookmark /> : <Compass />}{label}{i > 0 && <small>{saved.length}</small>}</button>)}
         <button aria-pressed={page==='planner'} onClick={()=>navigate('planner')}><Radar/>Trip planner</button>
-        <button aria-pressed={page==='pulse'} onClick={()=>navigate('pulse')}>Pulse
+        <button aria-pressed={page==='pulse'} onClick={()=>navigate('pulse')}><Activity/>Pulse
           {!!pulse.unread.length&&<small role="status" className="badge">{pulse.unread.length}</small>}
         </button>
       </nav>
@@ -196,18 +202,19 @@ function Home({directory,setAdditions}:{directory:DirectoryState;setAdditions:(n
               directory.total?directory.total.toLocaleString()+' ski areas'+(directory.source==='snapshot'?' · Bundled directory':''):'Find a ski area'}</small>
           </div>
         </div>
-        <label className="directory-field"><Search size={18}/>
+        {!emptyWatchlist&&<label className="directory-field"><Search size={18}/>
           <input ref={field} type="search" maxLength={90} aria-label={mine?'Filter saved mountains':'Search resorts or regions'}
             placeholder={mine?'Filter saved mountains':'Resort, state or country'} value={query}
             onChange={e=>{search(e.target.value);select(0)}}/>
-        </label>
+        </label>}
         {mine && <button className="location" onClick={findMountain}><Plus/>Add a mountain</button>}
       </div>}
       {worldwide?<WorldResults query={query.trim()} {...{saved,point,toggle}} open={show} clear={findMountain}/>:<>
+      {featured && <>
       <div className="flex justify-between items-center mb-4 gap-3 flex-wrap">
         <div className="tag">✦ &nbsp; {point ? 'Nearest first' : 'Mountain spotlight'}</div>
         <small>{legend} · Photos & illustrations</small></div>
-      {featured && <section className="hero relative">
+      <section className="hero relative">
         <Scenery r={featured} key={featured.name}/>
         {!detail&&<Sky reading={reading(featured)} mode="Auto"/>}
         <div className="relative">
@@ -221,7 +228,8 @@ function Home({directory,setAdditions}:{directory:DirectoryState;setAdditions:(n
         {list.length > 1 && <div className="slides flex items-center gap-2">
           <span className="mr-2">{index % list.length + 1} / {list.length}</span>
           {[-1, 1].map(d => <button key={d} aria-label={d < 0 ? 'Previous mountain' : 'Next mountain'} onClick={() => select((index + d + list.length) % list.length)}>{d < 0 ? <ChevronLeft /> : <ChevronRight />}</button>)}</div>}
-      </section>}
+      </section>
+      </>}
       {best&&<section className="recommend">
         <div><div className="tag">{point?'Top nearby weather match':'Top weather match'} · {best.score.trip??best.score.match}/100</div>
         <h3>{best.r.name}</h3>
@@ -230,12 +238,16 @@ function Home({directory,setAdditions}:{directory:DirectoryState;setAdditions:(n
         <button className="location" onClick={()=>navigate('planner')}>{legend.startsWith('Sample')?'Edit preferences':'Plan my weekend'}</button>
       </section>}
       <Shortcuts stars={stars} mine={mine} open={(r,id)=>{setInitial(id ?? '');show(r)}} />
-      <div className="flex items-center justify-between mt-9 mb-5 flex-wrap gap-4">
+      {!emptyWatchlist&&<div className="flex items-center justify-between mt-9 mb-5 flex-wrap gap-4">
         <h2>{mine ? 'My Mountains' : point ? 'Mountains near you' : 'Explore mountains'}</h2>
-        <button className="location" aria-pressed={map} onClick={()=>setMap(!map)}><MapPin/>{map?'Hide map':'Explore map'}</button>
-        {demo && <label className="flex items-center gap-3"><Search size={18} /><input type="search" aria-label="Search resorts or regions" placeholder="Search resorts or regions" value={query} onChange={e => { search(e.target.value); select(0) }} /></label>}</div>
+        {list.length>0 && <button className="location" aria-pressed={map} onClick={()=>setMap(!map)}><MapPin/>{map?'Hide map':'Explore map'}</button>}
+        {demo && <label className="flex items-center gap-3"><Search size={18} /><input type="search" aria-label="Search resorts or regions" placeholder="Search resorts or regions" value={query} onChange={e => { search(e.target.value); select(0) }} /></label>}</div>}
       {map&&list.length>0&&<DiscoveryMap list={list} open={show}/> }
-      {!list.length && <p>{mine && !saved.length ? 'Bookmark a resort in Discover to track it here.' : 'No matches. Try another mountain or region.'}</p>}
+      {emptyWatchlist?<section className="watchlist-empty">
+        <Bookmark aria-hidden="true"/>
+        <div><h2>Save your first mountain</h2>
+          <p>Choose “Add a mountain” to search worldwide, or use the bookmark on a resort in Discover.</p></div>
+      </section>:!list.length && <p>{mine && !saved.length ? 'Bookmark a resort in Discover to track it here.' : 'No matches. Try another mountain or region.'}</p>}
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {list.map(r => <article key={r.name} className="relative mountain-card">
           <button className="block w-full text-left" onClick={() => show(r)}>
@@ -246,9 +258,9 @@ function Home({directory,setAdditions}:{directory:DirectoryState;setAdditions:(n
             <SurfaceChip r={r}/>
             <Stats r={r} /></button>{pin(r)}</article>)}
       </div>
-      <details className="mt-6"><summary>Photography credits</summary>
-        {resorts.map(r=><p key={r.name}>{r.name} · <Credits r={r}/></p>)}
-      </details></>}</>}
+      {list.length>0&&<details className="mt-6"><summary>Photography credits</summary>
+        {list.map(r=><p key={r.name}>{r.name} · <Credits r={r}/></p>)}
+      </details>}</>}</>}
       {!demo && <DirectoryCredit/>}
     </main>
     {detail && <Details bookmark={pin(detail)} r={detail} stars={stars} initial={initial} close={() => {setInitial(undefined); show(undefined)}} />}</>

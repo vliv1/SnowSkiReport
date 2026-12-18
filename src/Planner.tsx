@@ -70,7 +70,7 @@ export function Planner({point,nearby,open,saved}:Props){
       </label>)}
   </>
   return <section className="planner">
-    {!demo && <div className="flex flex-wrap items-center gap-3 mb-5" role="group" aria-label="Trip planner view">
+    {!demo && <div className="planner-views flex flex-wrap items-center gap-3 mb-5" role="group" aria-label="Trip planner view">
       <button className="location" aria-pressed={weekend} onClick={()=>setView('weekend')}><CalendarDays/>Weekend picks</button>
       <button className="location" aria-pressed={view==='watch'} onClick={()=>{setInitial(undefined);setView('watch')}}><BellRing/>Trip Watch</button>
       <button className="location" aria-pressed={view==='group'} onClick={()=>setView('group')}><Users/>Group trips</button>

@@ -10,6 +10,7 @@ export {parseReport} from './providers.mjs'
 
 const mountains = new Set(Object.values(sources).map(([key]) => key))
 const persisted = new WeakSet()
+const logged = new WeakSet()
 const historyCache = new Map()
 
 async function current(key) {
@@ -53,8 +54,14 @@ export async function reports(req, res, next) {
   try {
     if (type === 'snow') data = await fetchSnow(key)
     else data = type === 'reports' ? await current(key) : await history(key)
-  } catch {
-    // Upstream errors may include private connection details.
+  } catch (error) {
+    // Log each failure once per cache interval without exposing response bodies or URLs.
+    if (type !== 'history' && error instanceof Error && !logged.has(error)) {
+      logged.add(error)
+      const reason = error.upstreamStatus ? 'HTTP '+error.upstreamStatus :
+        error.name==='TimeoutError' ? 'timeout' : error instanceof TypeError ? 'fetch or data error' : 'unrecognized report'
+      console.warn('Resort feed unavailable',key,type,reason)
+    }
   }
   res.writeHead(data ? 200 : 503, {'Content-Type': 'application/json', 'Cache-Control': 'no-store'})
   res.end(JSON.stringify(data))

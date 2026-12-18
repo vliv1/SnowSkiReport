@@ -1,6 +1,7 @@
 import {useQueries, useQuery} from '@tanstack/react-query'
 import {operations, type Report} from './operations'
 import {pilots} from './trails'
+import {snowSource} from './reportSources'
 import {resorts, type Resort} from './resorts'
 import type {Reports} from './weekend'
 
@@ -30,12 +31,13 @@ function reportOptions<T>(key:string, type:'reports'|'snow') {
 
 export function useReport(key:string) {
   const q=useQuery(reportOptions<Report>(key,'reports'))
-  return {data:q.isError?undefined:q.data,pending:hasReport(key)&&q.isPending}
+  return {data:q.isError?undefined:q.data,pending:hasReport(key)&&q.isPending,
+    retry:q.isError?()=>q.refetch():undefined,retrying:q.isFetching}
 }
 
 export function useSnow(r:Resort) {
   const {key,report}=pilots[r.name] ?? {key:'',report:undefined}
-  return {enabled:hasReport(key),report,query:useQuery(reportOptions<SnowData>(key,'snow'))}
+  return {enabled:hasReport(key),report:report?snowSource(key,report):undefined,query:useQuery(reportOptions<SnowData>(key,'snow'))}
 }
 
 const keys=resorts.map(r=>pilots[r.name].key)

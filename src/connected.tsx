@@ -176,7 +176,8 @@ function useSnowReport(r:Resort) {
   const data = query.isError ? undefined : query.data
   const note = !enabled ? 'Snow measurements unavailable for this resort'
     : data ? reportNote(data) : query.isPending ? 'Checking resort report…' : 'Couldn’t load the snow report'
-  return {data, note, pending:enabled && query.isPending, source:data?.source ?? report}
+  return {data, note, pending:enabled && query.isPending, source:data?.source ?? report,
+    failed:enabled && query.isError,retry:query.refetch,checking:query.isFetching}
 }
 
 export function BaseDepth({r}:{r:Resort}) {
@@ -190,7 +191,7 @@ export function BaseDepth({r}:{r:Resort}) {
 }
 
 export function SnowReport({r}:{r:Resort}) {
-  const {data, note, source} = useSnowReport(r)
+  const {data, note, source, failed, retry, checking} = useSnowReport(r)
   if (!source) return <section className="resort-snow" aria-label="Resort coverage">
     <div><div className="tag">Weather & radar</div>
       <p>Official base depth, snowfall and trail status are unavailable. Check resort operations before traveling.</p>
@@ -201,15 +202,17 @@ export function SnowReport({r}:{r:Resort}) {
     <div>
       <div className="tag flex gap-2 items-center"><MountainSnow size={17} aria-hidden="true"/>Snow report</div>
       <a href={source} target="_blank" rel="noreferrer">
-        {r.name}<ArrowUpRight size={16} aria-hidden="true"/>
+        {failed?'Official snow report':r.name}<ArrowUpRight size={16} aria-hidden="true"/>
       </a>
-      <small role="status" className={data?.status === 'undated' ? 'text-amber-200' : ''}>{note}</small>
+      <small role="status" className={data?.status === 'undated' ? 'text-amber-200' : ''}>{failed?r.name+' · Report temporarily unavailable':note}</small>
     </div>
-    <dl>
+    {failed?<button className="location justify-self-start" disabled={checking} onClick={()=>retry()}>
+      {checking?'Checking…':'Retry snow report'}
+    </button>:<dl>
       <div><dt>Season snowfall</dt><dd>{depth(data?.season)}</dd></div>
       <div><dt>Base depth</dt><dd>{depth(data?.base)}</dd></div>
       <div><dt>Last 24 hours</dt><dd>{depth(data?.last24)}</dd></div>
-    </dl>
+    </dl>}
   </section>
 }
 

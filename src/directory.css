@@ -73,3 +73,7 @@
   .directory-heading h2 {font-size:24px}
   .directory-heading p {font-size:13px}
 }
+.watchlist-empty{display:flex;gap:14px;align-items:flex-start;padding:clamp(18px,3vw,32px);background:#101e36;border:1px solid #a1d9ff29;border-radius:18px}
+.watchlist-empty svg{color:#8bddff;flex:none}
+.watchlist-empty h2{font-size:clamp(21px,3vw,26px);margin-bottom:10px}
+.watchlist-empty p{color:#b5c6de;max-width:58ch}

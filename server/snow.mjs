@@ -1,7 +1,6 @@
 import {endpoints, mountainReportTime, reportPage} from './providers.mjs'
 
-// These resorts publish a separate report with IDs distinct from the terrain feed.
-const snowIds = new Map([['va', 1], ['wb', 80], ['ss', 585], ['wt', 0], ['lm', 206]])
+import {snowIds, snowSource} from '../src/reportSources.ts'
 const empty = {season: null, base: null, last24: null}
 const maxAge = 48 * 3600000
 
@@ -77,7 +76,7 @@ export function parseSnow(key, html, checked = Date.now(), now = checked) {
 export async function fetchSnow(key) {
   if (!endpoints.has(key)) throw Error('Unsupported resort')
   const url = endpoints.get(key)
-  const source = snowIds.has(key) ? new URL('snow-and-weather-report.aspx', url).href : url
+  const source = snowSource(key, url)
   const {html, checked} = await reportPage(source)
   return {...parseSnow(key, html, checked, Date.now()), source}
 }

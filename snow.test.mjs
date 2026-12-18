@@ -81,3 +81,14 @@ test('terrain and snow share a single page request without mixing sources or rep
   await assert.rejects(fetchSnow('unknown'), /Unsupported/)
   assert.equal(request.mock.callCount(), 1)
 })
+
+test('the official snow link stays available even when the resort feed fails',async()=>{
+  const {snowSource}=await import('./src/reportSources.ts')
+  for(const key of ['wb','va','wt','lm','ss']){
+    const terrain=new URL(endpoints.get(key))
+    const source=new URL(snowSource(key,terrain.href))
+    assert.equal(source.origin,terrain.origin)
+    assert.equal(source.pathname,'/the-mountain/mountain-conditions/snow-and-weather-report.aspx')
+  }
+  for(const key of ['wisp','tm','wg']) assert.equal(snowSource(key,endpoints.get(key)),endpoints.get(key))
+})

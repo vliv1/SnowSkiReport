@@ -228,6 +228,7 @@ export default function GroupTrips({watch}:HubProps){
     history.replaceState(history.state,'',location.pathname+location.search+(id?'#trip='+id:''))
     setManageError('')
     setCode(id)
+    window.scrollTo({top:0,behavior:'instant'})
   }
   async function changeStatus(cancelled:boolean){
     const question=cancelled?'Cancel this trip for everyone? Votes and comments will be kept so you can reopen it.':'Reopen voting and comments for everyone with the original link?'
@@ -258,7 +259,9 @@ export default function GroupTrips({watch}:HubProps){
     finally{setManaging(false)}
   }
   useEffect(()=>{
-    if(poll.data&&!poll.error) storeLocal(recentKey,[code,...readLocal<string[]>(recentKey,[]).filter(c=>c!==code)].slice(0,6))
+    const others=readLocal<string[]>(recentKey,[]).filter(c=>c!==code)
+    if(poll.data&&!poll.error) storeLocal(recentKey,[code,...others].slice(0,6))
+    if(poll.error instanceof PollError&&poll.error.status===404) storeLocal(recentKey,others)
   },[code,poll.data,poll.error])
   if(code)return <>
     <div className="trip-toolbar">
@@ -297,12 +300,12 @@ export default function GroupTrips({watch}:HubProps){
     {poll.data&&!(poll.error instanceof PollError&&poll.error.status===404)&&<Results key={code} poll={poll.data} watch={watch}/>}
   </>
   return <>
-    <div className="hub-grid">
+    <div className="hub-grid group-entry">
       <Create join={join}/>
-      <section className="hub-panel">
+      <section className="hub-panel join-trip">
         <div className="tag">Already invited?</div><h2>Join a trip</h2>
         <form onSubmit={e=>{e.preventDefault();if(valid(input)) join(input)}}>
-          <label>Invite code<input value={input} placeholder="12-character code" onChange={e=>type(e.target.value.trim().toUpperCase())}/></label>
+          <label>Invite code<input value={input} placeholder="12 characters" onChange={e=>type(e.target.value.trim().toUpperCase())}/></label>
           <button className="primary" disabled={!valid(input)}><Users/> Join trip</button>
         </form>
         {recent.length>0&&<><h3>Recent trips on this device</h3>

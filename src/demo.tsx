@@ -46,7 +46,7 @@ export function DiscoveryMap({list}:{list:Resort[];open:(r:Resort)=>void}){
 import type {MapProps} from './trails'
 import type {Report} from './operations'
 export function Geographic(_props:MapProps){return <p>Geographic overlays are available in connected mode.</p>}
-export function useReport(_key:string):{data?:Report;pending:boolean}{return {pending:false}}
+export function useReport(_key:string):{data?:Report;pending:boolean;retry?:()=>void;retrying?:boolean}{return {pending:false}}
 export function PlanningWeather(_props:{r:Resort}){return <p>Use connected mode for ski windows and the seven-day forecast.</p>}
 export function RadarPanel(_props:{r:Resort}){return null}
 export function SnowReport(_props:{r:Resort}){return null}

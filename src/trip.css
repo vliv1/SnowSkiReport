@@ -49,3 +49,11 @@
   .organizer-actions{width:100%}
   .organizer-actions .location{flex:1}
 }
+
+/* Make code entry reachable without scrolling through the entire creation form. */
+@media(max-width:780px){
+  .group-entry .join-trip{grid-row:1}
+  .join-trip form{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap}
+  .join-trip form label{margin:0;flex:1 1 172px}
+  .join-trip form .primary{padding:10px 12px;min-height:48px}
+}
