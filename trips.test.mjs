@@ -74,3 +74,14 @@ test('organizer names are validated separately from private ownership credential
   assert.ok(!('owner' in result))
   assert.equal(publicTrip({...trip,ballots:{}}).organizer,null)
 })
+
+test('lodging accepts whole cents and a headcount, scoped to a selected mountain or the full group',async()=>{
+  const lodging={totalCents:85267,people:4,mountainId:'wt'}
+  const parsed=await parseTrip({...trip,lodging:{...lodging,privateNote:'omit'}},now)
+  assert.deepEqual(publicTrip({...parsed,ballots:{}}).lodging,lodging)
+  assert.equal(publicTrip({...trip,ballots:{}}).lodging,null)
+  for(const invalid of [{totalCents:0},{totalCents:10.5},{totalCents:'120'},{totalCents:100000001},
+    {people:0},{people:101},{people:2.5},{mountainId:'va'}]){
+    await assert.rejects(parseTrip({...trip,lodging:{...lodging,...invalid}},now),/Invalid poll input/)
+  }
+})

@@ -1,0 +1,12 @@
+.trip-stay{margin:18px 0;padding:clamp(14px,2vw,22px);border:1px solid #89dffa42;border-radius:17px;background:linear-gradient(125deg,#13344e,#181f40)}
+.stay-title,.stay-split{display:flex;align-items:center;gap:9px}
+.stay-title{font-weight:650;color:#def4ff;font-size:17px;line-height:1.3}
+.stay-title svg{color:#99e2ff;flex:none}
+.stay-split{justify-content:space-between;flex-wrap:wrap;background:#07172b99;padding:12px 15px;border-radius:12px;font-variant-numeric:tabular-nums}
+.stay-split span{color:#cedff3;font-size:14px}
+.stay-split strong{font-size:20px;color:#9ef5dc;letter-spacing:-.025em}
+.trip-stay .hub-line:last-child{margin-bottom:0}
+.trip-stay select{min-width:0}
+.trip-stay .hub-line label{flex-basis:150px}
+.stay-price strong{font-size:19px;color:#99f3de;font-variant-numeric:tabular-nums}
+.trip-costs input[readonly]{color:#bcdbed;border-color:transparent;background:#0f1e35}

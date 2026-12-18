@@ -1,3 +1,5 @@
+import type {Lodging} from './tripTools'
+
 // Rough planning estimates in USD for the 2025–26 season. Real prices swing a
 // lot with the date, how far ahead you book, age and whether you hold a season
 // pass, and live Airbnb/lift pricing isn't available to pull in — so every
@@ -29,7 +31,7 @@ export function estimateFor(name: string): CostEstimate {
 export interface CostInput {
   people: number; nights: number; days: number
   rental: boolean; lift: boolean
-  lodging: number; liftRate: number; rentalRate: number
+  lodging: number; liftRate: number; rentalRate: number; stayCents?:number
 }
 export interface CostBreakdown {
   lodgingTotal: number; lodgingPer: number
@@ -41,7 +43,7 @@ export function tripCost(input: CostInput): CostBreakdown {
   const people = Math.max(1, input.people)
   const nights = Math.max(0, input.nights)
   const days = Math.max(0, input.days)
-  const lodgingTotal = input.lodging * nights
+  const lodgingTotal = input.stayCents===undefined ? input.lodging * nights : input.stayCents / 100
   const lodgingPer = lodgingTotal / people
   const rentalPer = input.rental ? input.rentalRate * days : 0
   const liftPer = input.lift ? input.liftRate * days : 0
@@ -53,13 +55,16 @@ export type CostSettings = Pick<CostInput,'people'|'nights'|'days'|'rental'|'lif
 export type PriceEdits = Record<string, Partial<CostEstimate>>
 
 export function compareTripCosts(
-  mountains: {id:string; name:string}[], settings: CostSettings, edits: PriceEdits
+  mountains: {id:string; name:string}[], settings: CostSettings, edits: PriceEdits, lodging: Lodging|null=null
 ) {
+  // Keep the group size the same across columns, including alternative resorts.
+  const people=lodging?.people??settings.people
   const columns = mountains.map(({id,name}) => {
     const rates = {...estimateFor(name), ...edits[id]}
-    const cost = tripCost({...settings, lodging:rates.lodging, liftRate:rates.lift, rentalRate:rates.rental})
-    return {id,name,rates,cost}
+    const sharedStay=!!lodging&&(lodging.mountainId===null||lodging.mountainId===id)
+    const cost = tripCost({...settings,people,stayCents:sharedStay?lodging.totalCents:undefined, lodging:rates.lodging, liftRate:rates.lift, rentalRate:rates.rental})
+    return {id,name,rates,cost,sharedStay}
   })
   const lowest = Math.min(...columns.map(c => c.cost.total))
-  return columns.map(c => ({...c, extraPerPerson:(c.cost.total-lowest)/Math.max(1,settings.people)}))
+  return columns.map(c => ({...c, extraPerPerson:(c.cost.total-lowest)/Math.max(1,people)}))
 }

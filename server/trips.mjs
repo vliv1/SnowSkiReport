@@ -21,6 +21,17 @@ function choices(values,limit,valid) {
   check(Array.isArray(values) && values.length && values.length<=limit && values.every(valid))
   return [...new Set(values)]
 }
+// Prices are stored as whole cents for the entire stay, including fees.
+export function parseLodging(value,mountains){
+  if(value===null)return null
+  check(value && typeof value==='object' && !Array.isArray(value))
+  const {totalCents,people,mountainId}=value
+  check(Number.isSafeInteger(totalCents)&&totalCents>0&&totalCents<=100000000)
+  check(Number.isInteger(people)&&people>=1&&people<=100)
+  check(mountainId===null||mountains.some(m=>m.id===mountainId))
+  return {totalCents,people,mountainId}
+}
+
 export async function parseTrip(body,now=Date.now()) {
   const title=label(body?.title,72)
   // Older clients created trips without a display name.
@@ -40,7 +51,8 @@ export async function parseTrip(body,now=Date.now()) {
     const {name,region,lat,lon,priority}=area
     return {id,name,region,lat,lon,featured:priority!==null,elevation:area.elevation}
   })
-  return {title,organizer,mountains,days,start,end,expires:new Date(Date.parse(end)+2*86400000).toISOString()}
+  const lodging=parseLodging(body.lodging??null,mountains)
+  return {title,organizer,mountains,days,start,end,lodging,expires:new Date(Date.parse(end)+2*86400000).toISOString()}
 }
 export function parseVote(body,poll) {
   check(typeof body?.token==='string' && /^[a-f0-9]{64}$/.test(body.token))
@@ -56,8 +68,8 @@ export function parseComment(body){
   check(typeof text==='string'&&text.trim()&&text.length<=500&&!/[\x00-\x09\x0b-\x1f]/.test(text))
   return {name,text:text.trim(),at:new Date().toISOString()}
 }
-export function publicTrip({code,title,organizer_name=null,mountains,days,ballots,start_date,end_date,cancelled=false,comments=[]}) {
-  return {code,title,organizer:organizer_name,mountains,days,cancelled,start:start_date??days[0],end:end_date??days.at(-1),comments,votes:Object.values(ballots)}
+export function publicTrip({code,title,organizer_name=null,lodging=null,mountains,days,ballots,start_date,end_date,cancelled=false,comments=[]}) {
+  return {code,title,organizer:organizer_name,lodging,mountains,days,cancelled,start:start_date??days[0],end:end_date??days.at(-1),comments,votes:Object.values(ballots)}
 }
 export async function handleTrips(req,res) {
   const reply=(status,data)=>res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(data))
@@ -89,10 +101,12 @@ export async function handleTrips(req,res) {
       // The creator keeps the secret; we store only its hash so they alone can delete.
       const owner=typeof body.owner==='string'&&/^[a-f0-9]{64}$/.test(body.owner)
         ? createHash('sha256').update(body.owner).digest('hex') : null
+      check(!trip.lodging||owner)
       const [,rows]=await sql.transaction([
         sql`DELETE FROM trip_polls WHERE expires_at<=now()`,
-        sql`INSERT INTO trip_polls(code,title,mountains,days,start_date,end_date,expires_at,owner,organizer_name)
-           VALUES(${id},${trip.title},${JSON.stringify(trip.mountains)}::jsonb,${JSON.stringify(trip.days)}::jsonb,${trip.start},${trip.end},${trip.expires},${owner},${trip.organizer}) RETURNING *`
+        sql`INSERT INTO trip_polls(code,title,mountains,days,start_date,end_date,expires_at,owner,organizer_name,lodging)
+           VALUES(${id},${trip.title},${JSON.stringify(trip.mountains)}::jsonb,${JSON.stringify(trip.days)}::jsonb,${trip.start},${trip.end},${trip.expires},${owner},${trip.organizer},
+             ${trip.lodging?JSON.stringify(trip.lodging):null}::jsonb) RETURNING *`
       ])
       return reply(201,publicTrip(rows[0]))
     }
@@ -103,6 +117,14 @@ export async function handleTrips(req,res) {
       check(typeof body?.token==='string' && /^[a-f0-9]{64}$/.test(body.token))
       if(!poll.owner || createHash('sha256').update(body.token).digest('hex')!==poll.owner) return reply(403,null)
       if(method==='PATCH'){
+        if(body.lodging!==undefined){
+          check(body.organizer===undefined&&body.cancelled===undefined)
+          if(poll.cancelled)return reply(423,null)
+          const lodging=parseLodging(body.lodging,poll.mountains)
+          const [updated]=await sql`UPDATE trip_polls SET lodging=${lodging?JSON.stringify(lodging):null}::jsonb
+            WHERE code=${code} AND owner=${poll.owner} AND expires_at>now() AND NOT cancelled RETURNING *`
+          return updated?reply(200,publicTrip(updated)):reply(409,null)
+        }
         const renaming=body.organizer!==undefined
         check(renaming?body.cancelled===undefined:typeof body.cancelled==='boolean')
         const organizer=renaming?label(body.organizer,32):null

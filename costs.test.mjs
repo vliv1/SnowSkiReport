@@ -62,3 +62,27 @@ test('equal totals across different lodging and pass rates stay tied',()=>{
   const pair=compareTripCosts(mountains.slice(0,2),group,{wt:{lodging:205}})
   assert.deepEqual(pair.map(c=>c.extraPerPerson),[0,0])
 })
+
+test('the full Airbnb quote replaces nightly rates once, independent of votes and nights',()=>{
+  const lodging={totalCents:120050,people:5,mountainId:null}
+  for(const nights of [0,1,3]){
+    const costs=compareTripCosts(mountains,{...settings,people:1,nights},{wisp:{lodging:500}},lodging)
+    for(const c of costs){
+      assert.equal(c.sharedStay,true)
+      assert.equal(c.cost.lodgingTotal,1200.50)
+      assert.equal(c.cost.lodgingPer,240.10)
+    }
+    assert.equal(costs[0].cost.total,2630.50)
+  }
+})
+
+test('a quote for one resort preserves other nightly estimates and compares equal group sizes',()=>{
+  const lodging={totalCents:60000,people:3,mountainId:'wisp'}
+  const options={...settings,rental:false,lift:false,nights:2}
+  const cols=compareTripCosts(mountains,options,{},lodging)
+  assert.deepEqual(cols.map(c=>c.sharedStay),[true,false,false])
+  assert.deepEqual(cols.map(c=>c.cost.total),[600,400,440])
+  assert.equal(cols[0].cost.lodgingPer,200)
+  assert.equal(cols[0].extraPerPerson,200/3)
+  assert.equal(compareTripCosts(mountains,options,{},null)[0].cost.lodgingTotal,440)
+})

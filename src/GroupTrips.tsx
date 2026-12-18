@@ -6,6 +6,7 @@ import {toResort} from './directory'
 import sources from './sources.json'
 import {combinations,dateText,today,readLocal,storeLocal,type Poll,type Vote,type HubProps} from './tripTools'
 import {TripCosts} from './TripCosts'
+import {StayFields,readStay,stayDraft,type SaveStay} from './TripLodging'
 
 const recentKey='slope.group.recent'
 const ownerKey=(code:string)=>'slope.trip.owner.'+code
@@ -29,9 +30,13 @@ async function request(code='',body?:unknown,method=code?'PUT':'POST'):Promise<P
 
 function Create({join}:{join:(code:string)=>void}){
   const resorts=useResorts()
+  const options=resorts.map(r=>({id:r.id??(sources as Record<string,string[]>)[r.name][0],name:r.name}))
   const [title,setTitle]=useState('')
   const [organizer,setOrganizer]=useState('')
   const [mountains,setMountains]=useState<string[]>([])
+  const [found,setFound]=useState(false)
+  const [stay,editStay]=useState(()=>stayDraft())
+  const lodging=found?readStay(stay):null
   const [start,setStart]=useState(today(1))
   const [end,setEnd]=useState(today(2))
   const validRange=start>=today()&&start<=end&&end<=today(365)
@@ -49,7 +54,7 @@ function Create({join}:{join:(code:string)=>void}){
     try{
       const owner=Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('')
       if(!storeLocal('slope.trip.storageCheck',true)) throw Error('Enable browser storage to keep your trip controls.')
-      const poll=await request('',{title,organizer,mountains,days,start,end,owner})
+      const poll=await request('',{title,organizer,mountains,days,start,end,owner,lodging})
       storeLocal(ownerKey(poll.code),owner)
       client.setQueryData(['poll',poll.code],poll)
       join(poll.code)
@@ -64,11 +69,13 @@ function Create({join}:{join:(code:string)=>void}){
       <small>Everyone with the invite can see this name.</small>
     </label>
     <h3>Mountains · {mountains.length}/10</h3>
-    <div className="hub-options">{resorts.map(r=>{
-      const id=r.id??(sources as Record<string,string[]>)[r.name][0]
+    <div className="hub-options">{options.map(({id,name})=>{
       const chosen=mountains.includes(id)
       return <button key={id} aria-pressed={chosen} disabled={!chosen&&mountains.length>=10}
-        onClick={()=>setMountains(toggle(mountains,id))}>{r.name}</button>
+        onClick={()=>{
+          if(stay.mountainId===id)editStay({...stay,mountainId:''})
+          setMountains(toggle(mountains,id))
+        }}>{name}</button>
     })}</div>
     <p>Save more resorts in Discover to include them here.</p>
     <h3>Trip dates</h3>
@@ -88,7 +95,15 @@ function Create({join}:{join:(code:string)=>void}){
       <div className="hub-options hub-dates">{dates.map(d=><button key={d} aria-pressed={days.includes(d)}
         disabled={!days.includes(d)&&days.length>=14} onClick={()=>setDays(toggle(days,d))}>{dateText(d)}</button>)}</div>
     </>}
-    <button className="primary" disabled={busy||!title.trim()||!organizer.trim()||!days.length||!mountains.length} onClick={create}>{busy?'Creating…':'Create invite code'}</button>
+    <section className="trip-stay" aria-label="Lodging options">
+      <div className="stay-title">Already found an Airbnb?</div>
+      <div className="hub-options">
+        <button aria-pressed={!found} onClick={()=>setFound(false)}>Not yet</button>
+        <button aria-pressed={found} onClick={()=>setFound(true)}>Yes, add the cost</button>
+      </div>
+      {found?<StayFields draft={stay} change={editStay} mountains={options.filter(r=>mountains.includes(r.id))}/>:<small>You can add the cost later in the trip budget.</small>}
+    </section>
+    <button className="primary" disabled={busy||(found&&!lodging)||!title.trim()||!organizer.trim()||!days.length||!mountains.length} onClick={create}>{busy?'Creating…':'Create invite code'}</button>
     {error&&<p role="alert">{error}</p>}
   </section>
 }
@@ -167,7 +182,7 @@ function Comments({poll}:{poll:Poll}){
   </section>
 }
 
-function Results({poll,watch}:Pick<HubProps,'watch'>&{poll:Poll}){
+function Results({poll,watch,saveStay}:Pick<HubProps,'watch'>&{poll:Poll;saveStay?:SaveStay}){
   const [message,say]=useState('')
   if(poll.cancelled)return <section className="hub-panel" role="status">
     <div className="tag">Trip cancelled</div>
@@ -208,7 +223,7 @@ function Results({poll,watch}:Pick<HubProps,'watch'>&{poll:Poll}){
           <p>{v.days.map(dateText).join(' · ')}</p></div>)}
       </section>
     </div>
-    <TripCosts key={poll.code} poll={poll}/>
+    <TripCosts key={poll.code} poll={poll} saveStay={saveStay}/>
     <Comments poll={poll}/>
   </>
 }
@@ -230,6 +245,11 @@ export default function GroupTrips({watch}:HubProps){
     setCode(id)
     window.scrollTo({top:0,behavior:'instant'})
   }
+  async function patchTrip(change:{organizer:string}|{cancelled:boolean}|{lodging:Poll['lodging']}){
+    const updated=await request(code,{token:readLocal<string>(ownerKey(code),''),...change},'PATCH')
+    await client.cancelQueries({queryKey:['poll',code]})
+    client.setQueryData(['poll',code],updated)
+  }
   async function changeStatus(cancelled:boolean){
     const question=cancelled?'Cancel this trip for everyone? Votes and comments will be kept so you can reopen it.':'Reopen voting and comments for everyone with the original link?'
     if(window.confirm(question))await updateTrip({cancelled})
@@ -238,9 +258,7 @@ export default function GroupTrips({watch}:HubProps){
     setManaging(true)
     setManageError('')
     try{
-      const updated=await request(code,{token:readLocal<string>(ownerKey(code),''),...change},'PATCH')
-      await client.cancelQueries({queryKey:['poll',code]})
-      client.setQueryData(['poll',code],updated)
+      await patchTrip(change)
       setDraft(null)
     }catch(e){setManageError((e as Error).message)}
     finally{setManaging(false)}
@@ -297,7 +315,7 @@ export default function GroupTrips({watch}:HubProps){
     {manageError&&<p role="alert">{manageError}</p>}
     {poll.isPending&&<p>Opening trip…</p>}
     {poll.error&&<p role="alert">{poll.error.message} <button onClick={()=>poll.refetch()}>Retry</button></p>}
-    {poll.data&&!(poll.error instanceof PollError&&poll.error.status===404)&&<Results key={code} poll={poll.data} watch={watch}/>}
+    {poll.data&&!(poll.error instanceof PollError&&poll.error.status===404)&&<Results key={code} poll={poll.data} watch={watch} saveStay={owns?lodging=>patchTrip({lodging}):undefined}/>}
   </>
   return <>
     <div className="hub-grid group-entry">

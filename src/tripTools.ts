@@ -9,7 +9,8 @@ export type HubProps={
   prefs:Preferences;initial?:Watch;watch:(trip:Watch)=>void
 }
 export type Vote={name:string;mountains:string[];days:string[]}
-export type Poll={organizer:string|null;cancelled:boolean;start:string;end:string;comments:{name:string;text:string;at:string}[];code:string;title:string;mountains:Area[];days:string[];votes:Vote[]}
+export type Lodging={totalCents:number;people:number;mountainId:string|null}
+export type Poll={lodging:Lodging|null;organizer:string|null;cancelled:boolean;start:string;end:string;comments:{name:string;text:string;at:string}[];code:string;title:string;mountains:Area[];days:string[];votes:Vote[]}
 
 export function combinations(poll:Poll){
   return poll.mountains.flatMap(area=>poll.days.map(date=>({
