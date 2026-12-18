@@ -5,8 +5,10 @@ import {miles, resorts as featuredResorts, type Resort} from './resorts'
 import {ActiveResorts} from './ActiveResorts'
 import {restoreAdditions, type DirectoryState} from './directory'
 import { Provider, Stats, legend, Forecast, ResortMap, DiscoveryMap, PlanningWeather, RadarPanel, SnowReport, BaseDepth, SurfaceChip, useDirectory, WorldResults, useDetailWeather } from './features'
-import { Scenery, Credits, Sky, Caption, type LightingMode } from './Scenery'
-import { evaluate } from './scoring'
+import { Scenery, Credits, Sky, Caption, type LightingMode, type Reading } from './Scenery'
+import { evaluate, type Conditions, type Preferences } from './scoring'
+import { useReport } from './useReports'
+import { operations } from './operations'
 import { loadPrefs } from './Planner'
 import { Shortcuts, Trails, useStars } from './TrailExplorer'
 import { pilots } from './trails'
@@ -83,6 +85,65 @@ function Details({ r, close, stars, initial, bookmark }: {
     </div>
   </dialog>
 }
+function HomeLanding({pool,reading,prefs,point,explore,go,myMountains}:{
+  pool:Resort[]
+  reading:(r:Resort)=>(Conditions & Reading)|undefined
+  prefs:Preferences
+  point?:GeolocationCoordinates
+  explore:(r:Resort)=>void
+  go:(p:'planner'|'pulse')=>void
+  myMountains:()=>void
+}){
+  const list=pool
+  const [index,setIndex]=useState(()=>list.length?Math.floor(Math.random()*list.length):0)
+  useEffect(()=>{
+    if(list.length<2) return
+    const timer=setInterval(()=>setIndex(i=>i+1),300000) // rotate every 5 minutes
+    return ()=>clearInterval(timer)
+  },[list.length])
+  const featured=list.length?list[index%list.length]:undefined
+  const report=useReport(featured?pilots[featured.name]?.key??'':'')
+  if(!featured) return null
+  const data=reading(featured)
+  const score=data?evaluate(data,prefs,point?miles(featured,point):undefined):undefined
+  const trails=operations(report.data).total
+  const max=Math.max(1,...(score?.days.map(d=>d.inches)??[1]))
+  return <section className="homepage">
+    <section className="hero relative">
+      <Scenery r={featured} key={featured.name}/>
+      <Sky reading={data} mode="Auto"/>
+      <div className="relative">
+        <div className="tag">✦ &nbsp; Mountain spotlight</div>
+        <p className="flex items-center gap-2"><MapPin size={16}/>{featured.region}{point&&' · '+miles(featured,point)+' mi'}</p>
+        <h1 className={featured.name.length>24?'long-name':''}>{featured.name}</h1>
+        <SurfaceChip r={featured}/>
+        <div className="home-pulse">
+          <div><b>{score?score.snow+'″':'—'}</b><small>Snow · next {prefs.days} {prefs.days===1?'day':'days'}</small></div>
+          <div><b>{data?Math.round(data.temp)+'°F':'—'}</b><small>Temperature</small></div>
+          <div><b>{data?Math.round(data.wind)+' mph':'—'}</b><small>Wind</small></div>
+          <div><b>{trails?trails.open+' / '+trails.total:'—'}</b><small>Trails open</small></div>
+        </div>
+        {score&&<div className="home-forecast" aria-label="Snow forecast by day">
+          {score.days.map(d=><div className="day" key={d.day}>{d.inches}″
+            <div style={{height:Math.max(2,d.inches/max*42),opacity:d.inches?1:0.25}}/><small>{d.day}</small></div>)}
+        </div>}
+        <div className="flex gap-3 mt-6"><button className="primary" onClick={()=>explore(featured)}>Explore mountain <ArrowUpRight/></button></div>
+      </div>
+      <BaseDepth r={featured}/>
+      {list.length>1&&<div className="slides flex items-center gap-2">
+        <span className="mr-2">{index%list.length+1} / {list.length}</span>
+        {[-1,1].map(d=><button key={d} aria-label={d<0?'Previous mountain':'Next mountain'}
+          onClick={()=>setIndex(i=>(i+d+list.length)%list.length)}>{d<0?<ChevronLeft/>:<ChevronRight/>}</button>)}
+      </div>}
+    </section>
+    <div className="home-nav">
+      <button onClick={myMountains}><Bookmark/><span><b>My Mountains</b><small>Your saved resorts & conditions</small></span><ArrowUpRight size={16}/></button>
+      <button onClick={()=>go('planner')}><Radar/><span><b>Trip planner</b><small>Weekend picks, group trips & costs</small></span><ArrowUpRight size={16}/></button>
+      <button onClick={()=>go('pulse')}><Activity/><span><b>Pulse</b><small>Storms, snow radar & alerts</small></span><ArrowUpRight size={16}/></button>
+    </div>
+  </section>
+}
+
 function App() {
   const [additions,setAdditions] = useState<Resort[]>(()=>{
     try {return demo?[]:restoreAdditions(localStorage.getItem(addedKey))} catch {return []}
@@ -105,7 +166,7 @@ function Home({directory,setAdditions}:{directory:DirectoryState;setAdditions:(n
   const saved=useMemo(()=>[...originals,...additions.map(r=>r.name)],[originals,additions])
   const field=useRef<HTMLInputElement>(null)
   const initialPulse = new URLSearchParams(location.search).get('pulse')
-  const [page, setPage] = useState<'discover'|'planner'|'pulse'>(!demo && location.hash.startsWith('#trip=')?'planner':initialPulse!==null?'pulse':'discover')
+  const [page, setPage] = useState<'home'|'discover'|'planner'|'pulse'>(!demo && location.hash.startsWith('#trip=')?'planner':initialPulse!==null?'pulse':'home')
   function navigate(next:typeof page){
     setPage(next)
     window.scrollTo({top:0, left:0, behavior:'instant'})
@@ -182,7 +243,7 @@ function Home({directory,setAdditions}:{directory:DirectoryState;setAdditions:(n
   }
   return <>
     <header><div className="wrap flex items-center justify-between gap-4 flex-wrap">
-      <strong className="flex items-center gap-2"><MountainSnow size={34} />SlopeSync</strong>
+      <button className="brand flex items-center gap-2" aria-label="SlopeSync home" aria-current={page==='home'?'page':undefined} onClick={()=>navigate('home')}><MountainSnow size={34} />SlopeSync</button>
       <nav className="flex gap-6">{['Discover', 'My Mountains'].map((label, i) =>
         <button key={label} aria-pressed={page==='discover' && mine === !!i} onClick={() => { navigate('discover'); filter(!!i); setMap(false); select(0); search('') }}>
           {i ? <Bookmark /> : <Compass />}{label}{i > 0 && <small>{saved.length}</small>}</button>)}
@@ -195,7 +256,9 @@ function Home({directory,setAdditions}:{directory:DirectoryState;setAdditions:(n
     </div></header>
     <main className="wrap">
       <p role="status">{notice}</p>
-      {page==='pulse'?<Pulse store={pulse} saved={saved} open={show} initial={initialPulse}
+      {page==='home'?<HomeLanding pool={resorts.filter(r=>!r.id)} reading={reading} prefs={prefs} point={point}
+        explore={r=>show(r)} go={navigate} myMountains={()=>{navigate('discover');filter(true);setMap(false);select(0);search('')}}/>
+      : page==='pulse'?<Pulse store={pulse} saved={saved} open={show} initial={initialPulse}
         add={name=>{const r=resorts.find(item=>item.name===name); if (r && !saved.includes(name)) toggle(r)}}/> : page==='planner' ? <Planner key={inviteVersion} point={point} nearby={nearby} open={show} saved={saved}/> : <>
       {!demo && <div className="directory-bar">
         <div className="directory-label">
