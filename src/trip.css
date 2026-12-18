@@ -1,6 +1,8 @@
 .trip-hub{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start}
 .trip-hub>button{justify-self:start}
 .hub-grid{display:grid;grid-template-columns:1.3fr 1fr;gap:18px;align-items:start}
+.trip-stack{display:grid;min-width:0;gap:18px}
+.trip-scroll{max-height:22rem;overflow-y:auto;scrollbar-color:#567ea3 #0b182d}
 .hub-panel{min-width:0;border:var(--edge);border-radius:24px;padding:clamp(16px,3vw,30px);background:radial-gradient(ellipse at top right,#6645ac33,transparent 65%),linear-gradient(135deg,#112b43,#0c162d);overflow-wrap:anywhere}
 .hub-panel h2{font-size:clamp(26px,3vw,36px);margin:6px 0 14px}
 .hub-panel p,.trip-hub>p{color:var(--muted);font-size:14px;line-height:1.55;margin:10px 0}

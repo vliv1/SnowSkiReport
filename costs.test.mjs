@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {compareTripCosts, tripCost, estimateFor, defaultEstimate} from './src/costs.ts'
+import {budgetSize, compareTripCosts, tripCost, estimateFor, defaultEstimate} from './src/costs.ts'
 
 test('splits lodging across the group and adds per-person day costs', () => {
   const c = tripCost({people: 4, nights: 2, days: 2, rental: true, lift: true,
@@ -63,10 +63,11 @@ test('equal totals across different lodging and pass rates stay tied',()=>{
   assert.deepEqual(pair.map(c=>c.extraPerPerson),[0,0])
 })
 
-test('the full Airbnb quote replaces nightly rates once, independent of votes and nights',()=>{
+test('a legacy preview uses the full Airbnb quote once, independent of nights',()=>{
   const lodging={totalCents:120050,people:5,mountainId:null}
+  const {people}=budgetSize({lodging,votes:[]})
   for(const nights of [0,1,3]){
-    const costs=compareTripCosts(mountains,{...settings,people:1,nights},{wisp:{lodging:500}},lodging)
+    const costs=compareTripCosts(mountains,{...settings,people,nights},{wisp:{lodging:500}},lodging)
     for(const c of costs){
       assert.equal(c.sharedStay,true)
       assert.equal(c.cost.lodgingTotal,1200.50)
@@ -78,11 +79,31 @@ test('the full Airbnb quote replaces nightly rates once, independent of votes an
 
 test('a quote for one resort preserves other nightly estimates and compares equal group sizes',()=>{
   const lodging={totalCents:60000,people:3,mountainId:'wisp'}
-  const options={...settings,rental:false,lift:false,nights:2}
+  const options={...settings,people:budgetSize({lodging,votes:[]}).people,rental:false,lift:false,nights:2}
   const cols=compareTripCosts(mountains,options,{},lodging)
   assert.deepEqual(cols.map(c=>c.sharedStay),[true,false,false])
   assert.deepEqual(cols.map(c=>c.cost.total),[600,400,440])
   assert.equal(cols[0].cost.lodgingPer,200)
   assert.equal(cols[0].extraPerPerson,200/3)
   assert.equal(compareTripCosts(mountains,options,{},null)[0].cost.lodgingTotal,440)
+})
+
+test('confirmed attendance overrides preview size across saved and estimated stays, then returns to preview',()=>{
+  const lodging={totalCents:120000,people:5,mountainId:'wisp'}
+  const votes=[{}, {rsvp:'no'}, {rsvp:'maybe'}]
+  const poll={lodging,votes}
+  const costs=()=>compareTripCosts(mountains,{...settings,people:budgetSize(poll,8).people},{},lodging)
+  assert.deepEqual(budgetSize(poll,8),{confirmed:0,people:8})
+  votes.push({rsvp:'yes'})
+  assert.equal(costs()[0].cost.lodgingPer,1200)
+  votes.push({rsvp:'yes'})
+  assert.deepEqual(costs().map(c=>c.cost.lodgingPer),[600,200,220])
+  assert.equal(costs()[0].cost.perPerson,886)
+  assert.equal(costs()[0].cost.total,1772)
+  assert.deepEqual(budgetSize({lodging:null,votes}),{confirmed:2,people:2})
+  votes[4].rsvp='maybe'
+  assert.equal(costs()[0].cost.lodgingPer,1200)
+  votes[3].rsvp='no'
+  assert.deepEqual(budgetSize(poll),{confirmed:0,people:5})
+  assert.deepEqual(budgetSize({lodging:null,votes}),{confirmed:0,people:1})
 })

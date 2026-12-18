@@ -4,7 +4,7 @@ import {Copy,Pencil,Trash2,UserRound,Users} from 'lucide-react'
 import {useResorts} from './ActiveResorts'
 import {toResort} from './directory'
 import sources from './sources.json'
-import {combinations,dateText,today,readLocal,storeLocal,type Poll,type Vote,type HubProps} from './tripTools'
+import {combinations,confirmedCount,dateText,today,readLocal,storeLocal,type Poll,type Vote,type HubProps} from './tripTools'
 import {TripCosts} from './TripCosts'
 import {StayFields,readStay,stayDraft,type SaveStay} from './TripLodging'
 
@@ -108,23 +108,27 @@ function Create({join}:{join:(code:string)=>void}){
   </section>
 }
 
-function Ballot({poll}:{poll:Poll}){
+const responses={yes:'Yes',maybe:'Maybe',no:'No'} as const
+
+function Ballot({poll,organizer}:{poll:Poll;organizer?:string}){
   const key='slope.ballot.'+poll.code
-  const [vote,edit]=useState(()=>readLocal<Vote>(key,{name:'',mountains:[],days:[]}))
+  const [vote,edit]=useState(()=>readLocal<Vote>(key,{name:organizer??'',mountains:[],days:[]}))
   const [message,say]=useState('')
   const [busy,setBusy]=useState(false)
   const client=useQueryClient()
+  const incomplete=vote.rsvp!=='no'&&Boolean(vote.mountains.length)!==Boolean(vote.days.length)
   function update(changes:Partial<Vote>){edit({...vote,...changes});say('')}
   async function save(){
     setBusy(true)
     try{
       const token=readLocal<string>(key+'.token','')||Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('')
       if(!storeLocal(key+'.token',token)) throw Error('Enable browser storage to vote and edit your choices.')
-      const result=await request(poll.code,{...vote,token})
+      const response=vote.rsvp==='no'?{...vote,mountains:[],days:[]}:vote
+      const result=await request(poll.code,{...response,token})
       await client.cancelQueries({queryKey:['poll',poll.code]})
       client.setQueryData(['poll',poll.code],result)
-      storeLocal(key,vote)
-      say('Vote saved. You can update it here anytime before the poll expires.')
+      storeLocal(key,response)
+      say('RSVP saved. You can change your answer here before the poll expires.')
     }catch(e){say((e as Error).message)}
     finally{setBusy(false)}
   }
@@ -133,14 +137,24 @@ function Ballot({poll}:{poll:Poll}){
     <p>Anyone with the invite can see names and choices. One editable ballot per browser. Use a first name or nickname.</p>
     <fieldset disabled={busy}>
       <label>Display name<input maxLength={32} value={vote.name} onChange={e=>update({name:e.target.value})}/></label>
-      <h3>Where can you go?</h3>
-      <div className="hub-options">{poll.mountains.map(m=><button key={m.id} aria-pressed={vote.mountains.includes(m.id)}
-        onClick={()=>update({mountains:toggle(vote.mountains,m.id)})}>{m.name} · {poll.votes.filter(v=>v.mountains.includes(m.id)).length}</button>)}</div>
-      <h3>Which days work?</h3>
-      <div className="hub-options">{poll.days.map(d=><button key={d} aria-pressed={vote.days.includes(d)}
-        onClick={()=>update({days:toggle(vote.days,d)})}>{dateText(d)} · {poll.votes.filter(v=>v.days.includes(d)).length}</button>)}</div>
-      <p>Each selected date counts for every mountain you picked.</p>
-      <button className="primary" disabled={!vote.name.trim()||!vote.mountains.length||!vote.days.length} onClick={save}>{busy?'Saving…':'Save vote'}</button>
+      <h3>Are you coming?</h3>
+      <div className="hub-options" role="group" aria-label="Are you coming?">
+        {(Object.keys(responses) as (keyof typeof responses)[]).map(rsvp=>
+          <button key={rsvp} aria-pressed={vote.rsvp===rsvp} onClick={()=>update({rsvp})}>{responses[rsvp]}</button>)}
+      </div>
+      <p>Only a saved Yes counts toward the lodging split.{organizer&&' Save your own Yes to include yourself as organizer.'}</p>
+      {vote.rsvp==='no'?<p>Saving No removes your mountain and date votes.</p>:<>
+        <h3>Where can you go?</h3>
+        <div className="hub-options">{poll.mountains.map(m=><button key={m.id} aria-pressed={vote.mountains.includes(m.id)}
+          onClick={()=>update({mountains:toggle(vote.mountains,m.id)})}>{m.name} · {poll.votes.filter(v=>v.mountains.includes(m.id)).length}</button>)}</div>
+        <h3>Which days work?</h3>
+        <div className="hub-options">{poll.days.map(d=><button key={d} aria-pressed={vote.days.includes(d)}
+          onClick={()=>update({days:toggle(vote.days,d)})}>{dateText(d)} · {poll.votes.filter(v=>v.days.includes(d)).length}</button>)}</div>
+        <p>{incomplete?'Pick at least one mountain and one day, or clear both to RSVP only.':'Voting is optional. Each selected date counts for every mountain you pick.'}</p>
+      </>}
+      <button className="primary" disabled={!vote.name.trim()||!vote.rsvp||incomplete} onClick={save}>
+        {busy?'Saving…':vote.rsvp!=='no'&&vote.mountains.length?'Save RSVP and vote':'Save RSVP'}
+      </button>
     </fieldset>
     <p role="status">{message}</p>
   </section>
@@ -175,7 +189,7 @@ function Comments({poll}:{poll:Poll}){
       </fieldset>
       {error&&<p role="alert">{error}</p>}
     </form>
-    <div aria-live="polite">{[...poll.comments].reverse().map((c,i)=><article key={poll.comments.length-i} className="hub-row">
+    <div aria-live="polite" className="trip-scroll">{[...poll.comments].reverse().map((c,i)=><article key={poll.comments.length-i} className="hub-row">
       <strong>{c.name}</strong> · <small><time dateTime={c.at}>{new Date(c.at).toLocaleString()}</time></small>
       <p style={{whiteSpace:'pre-wrap'}}>{c.text}</p>
     </article>)}</div>
@@ -191,6 +205,7 @@ function Results({poll,watch,saveStay}:Pick<HubProps,'watch'>&{poll:Poll;saveSta
   </section>
   const url=location.origin+location.pathname+'#trip='+poll.code
   const best=combinations(poll)
+  const voters=poll.votes.filter(v=>v.mountains.length).length
   return <>
     <section className="hub-panel">
       <div className="tag">Group trip · {poll.code}</div>
@@ -207,24 +222,35 @@ function Results({poll,watch,saveStay}:Pick<HubProps,'watch'>&{poll:Poll;saveSta
       <p>Share the link or code with your group. Access expires after the last trip date.</p>
     </section>
     <div className="hub-grid">
-      <Ballot poll={poll}/>
-      <section className="hub-panel">
-        <div className="tag">{poll.votes.length} votes · refreshes every 10s</div>
-        <h2>Best matches</h2>
-        {!best[0].count?<p>Vote to see which mountain and day work for the most people.</p>:
-          best.filter(x=>x.count===best[0].count).map(({area,date,count})=><div className="hub-row" key={area.id+date}>
-            <strong>{area.name} · {count}/{poll.votes.length}</strong>
-            <p>{dateText(date)}</p>
-            {date>=today()&&<button className="location" onClick={()=>watch({resort:toResort(area),date,buffer:30,maxMinutes:300})}>Watch this trip</button>}
-          </div>)}
-        <h3>Who’s in?</h3>
-        {poll.votes.map((v,i)=><div className="hub-row" key={i}><strong>{v.name}</strong>
-          <p>{poll.mountains.filter(m=>v.mountains.includes(m.id)).map(m=>m.name).join(', ')}</p>
-          <p>{v.days.map(dateText).join(' · ')}</p></div>)}
-      </section>
+      <div className="trip-stack">
+        <Ballot poll={poll} organizer={saveStay?poll.organizer??undefined:undefined}/>
+        {poll.votes.length>0&&<section className="hub-panel">
+          <div className="tag">{confirmedCount(poll.votes)} confirmed · {poll.votes.length} {poll.votes.length===1?'response':'responses'}</div>
+          <h2>Who’s in?</h2>
+          <div className="trip-scroll">{poll.votes.map((v,i)=><div className="hub-row" key={i}>
+            <strong>{v.name}</strong> · {v.rsvp?responses[v.rsvp]:'Awaiting RSVP'}
+            {v.mountains.length>0&&<>
+              <p>{poll.mountains.filter(m=>v.mountains.includes(m.id)).map(m=>m.name).join(', ')}</p>
+              <p>{v.days.map(dateText).join(' · ')}</p>
+            </>}
+          </div>)}</div>
+        </section>}
+      </div>
+      <div className="trip-stack">
+        <section className="hub-panel">
+          <div className="tag">{voters} {voters===1?'vote':'votes'} · refreshes every 10s</div>
+          <h2>Best matches</h2>
+          {!best[0].count?<p>Vote to see which mountain and day work for the most people.</p>:
+            <div className="trip-scroll">{best.filter(x=>x.count===best[0].count).map(({area,date,count})=><div className="hub-row" key={area.id+date}>
+              <strong>{area.name} · {count}/{voters}</strong>
+              <p>{dateText(date)}</p>
+              {date>=today()&&<button className="location" onClick={()=>watch({resort:toResort(area),date,buffer:30,maxMinutes:300})}>Watch this trip</button>}
+            </div>)}</div>}
+        </section>
+        <Comments poll={poll}/>
+      </div>
     </div>
     <TripCosts key={poll.code} poll={poll} saveStay={saveStay}/>
-    <Comments poll={poll}/>
   </>
 }
 

@@ -8,9 +8,23 @@ export type HubProps={
   mode:'watch'|'group';point?:GeolocationCoordinates;nearby:()=>void;open:(r:Resort)=>void
   prefs:Preferences;initial?:Watch;watch:(trip:Watch)=>void
 }
-export type Vote={name:string;mountains:string[];days:string[]}
-export type Lodging={totalCents:number;people:number;mountainId:string|null}
+export type Vote={name:string;mountains:string[];days:string[];rsvp?:'yes'|'maybe'|'no'}
+export type Lodging={totalCents:number;people?:number;mountainId:string|null;url?:string}
 export type Poll={lodging:Lodging|null;organizer:string|null;cancelled:boolean;start:string;end:string;comments:{name:string;text:string;at:string}[];code:string;title:string;mountains:Area[];days:string[];votes:Vote[]}
+
+export function confirmedCount(votes:Vote[]){
+  return votes.filter(v=>v.rsvp==='yes').length
+}
+
+// Use the same validation for submitted listings and links rendered from saved trips.
+export function rentalUrl(value:unknown){
+  if(typeof value!=='string'||value.length>2048||!/^https:\/\//i.test(value)||/[\s\\]/.test(value))return null
+  try{
+    const url=new URL(value)
+    if(url.username||url.password||url.href.length>2048)return null
+    return url.href
+  }catch{return null}
+}
 
 export function combinations(poll:Poll){
   return poll.mountains.flatMap(area=>poll.days.map(date=>({

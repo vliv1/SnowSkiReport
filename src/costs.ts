@@ -1,4 +1,4 @@
-import type {Lodging} from './tripTools'
+import {confirmedCount,type Lodging,type Poll} from './tripTools.ts'
 
 // Rough planning estimates in USD for the 2025–26 season. Real prices swing a
 // lot with the date, how far ahead you book, age and whether you hold a season
@@ -54,15 +54,20 @@ export function tripCost(input: CostInput): CostBreakdown {
 export type CostSettings = Pick<CostInput,'people'|'nights'|'days'|'rental'|'lift'>
 export type PriceEdits = Record<string, Partial<CostEstimate>>
 
+export function budgetSize(poll:Pick<Poll,'votes'|'lodging'>,preview?:number){
+  const confirmed=confirmedCount(poll.votes)
+  return {confirmed,people:confirmed||preview||poll.lodging?.people||1}
+}
+
 export function compareTripCosts(
   mountains: {id:string; name:string}[], settings: CostSettings, edits: PriceEdits, lodging: Lodging|null=null
 ) {
   // Keep the group size the same across columns, including alternative resorts.
-  const people=lodging?.people??settings.people
+  const {people}=settings
   const columns = mountains.map(({id,name}) => {
     const rates = {...estimateFor(name), ...edits[id]}
     const sharedStay=!!lodging&&(lodging.mountainId===null||lodging.mountainId===id)
-    const cost = tripCost({...settings,people,stayCents:sharedStay?lodging.totalCents:undefined, lodging:rates.lodging, liftRate:rates.lift, rentalRate:rates.rental})
+    const cost = tripCost({...settings,stayCents:sharedStay?lodging.totalCents:undefined, lodging:rates.lodging, liftRate:rates.lift, rentalRate:rates.rental})
     return {id,name,rates,cost,sharedStay}
   })
   const lowest = Math.min(...columns.map(c => c.cost.total))

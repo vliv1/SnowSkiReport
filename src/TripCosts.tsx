@@ -1,6 +1,6 @@
 import {useState,type CSSProperties} from 'react'
 import {RotateCcw} from 'lucide-react'
-import {compareTripCosts, type CostEstimate, type PriceEdits} from './costs'
+import {budgetSize,compareTripCosts, type CostEstimate, type PriceEdits} from './costs'
 import type {Poll} from './tripTools'
 import {TripLodging,type SaveStay} from './TripLodging'
 import './tripCosts.css'
@@ -27,9 +27,9 @@ const items = [
 ] as const
 
 export function TripCosts({poll,saveStay}:{poll:Poll;saveStay?:SaveStay}){
-  const [override,setPeople]=useState<number>()
+  const [preview,setPreview]=useState<number>()
   const {lodging}=poll
-  const people=lodging?.people??override??Math.max(1,poll.votes.length)
+  const {confirmed,people}=budgetSize(poll,preview)
   const fixedStay=lodging&&(!lodging.mountainId||poll.mountains.length===1)
   const [nights,setNights]=useState(()=>(Date.parse(poll.end)-Date.parse(poll.start))/86400000)
   const [days,setDays]=useState(poll.days.length)
@@ -44,12 +44,15 @@ export function TripCosts({poll,saveStay}:{poll:Poll;saveStay?:SaveStay}){
   }
 
   return <section className="hub-panel trip-costs" aria-label="Trip cost comparison">
-    <div className="tag">Group budget · USD</div>
+    <div className="tag">Group budget · USD · {confirmed?confirmed+' confirmed':'Preview'}</div>
     <h2>{columns.length>1?'Compare trip costs':'Trip cost estimate'}</h2>
-    <TripLodging poll={poll} save={saveStay}/>
-    <p>{lodging?'Every resort uses the organizer’s group size.':'Set your group size and what everyone needs. Lodging is split evenly across the group.'}</p>
+    <TripLodging poll={poll} save={saveStay} confirmed={confirmed}/>
+    <p role="status">{confirmed
+      ?confirmed+' confirmed '+(confirmed===1?'guest covers':'guests share')+' the lodging cost. Prices update as people change their RSVP.'
+      :'No one has confirmed yet. Preview the costs for any group size until the first Yes.'}</p>
     <div className="budget-settings">
-      <label>People{lodging?<input type="number" readOnly value={people}/>:<Amount label="People" min={1} max={100} value={people} change={setPeople}/>}</label>
+      {confirmed?<label>Confirmed<input type="number" readOnly value={people}/></label>:
+        <label>Preview size<Amount label="Preview size" min={1} max={100} value={people} change={setPreview}/></label>}
       <label>Nights<Amount label="Nights" max={365} value={nights} change={setNights}/></label>
       <label>Ski days<Amount label="Ski days" max={30} value={days} change={setDays}/></label>
       <div className="budget-includes">
@@ -67,7 +70,7 @@ export function TripCosts({poll,saveStay}:{poll:Poll;saveStay?:SaveStay}){
           {columns.map(c=><th scope="col" key={c.id}>{c.name}</th>)}
         </tr></thead>
         <tbody>
-          <tr className="budget-person"><th scope="row">Per person</th>
+          <tr className="budget-person"><th scope="row">Per person{!confirmed&&<small>Preview</small>}</th>
             {columns.map(c=><td key={c.id} className={hasDifference&&!c.extraPerPerson?'budget-best':''}>
               <strong>{money(c.cost.perPerson)}</strong>
               {hasDifference&&<small>{c.extraPerPerson?'+'+money(c.extraPerPerson)+' per person':'Lowest cost'}</small>}

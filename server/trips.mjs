@@ -1,6 +1,7 @@
 import {randomBytes,createHash} from 'node:crypto'
 import {neon} from '@neondatabase/serverless'
 import {directorySnapshot} from './directory.mjs'
+import {rentalUrl} from '../src/tripTools.ts'
 
 const limits=new Map()
 function allowed(req,write) {
@@ -27,9 +28,16 @@ export function parseLodging(value,mountains){
   check(value && typeof value==='object' && !Array.isArray(value))
   const {totalCents,people,mountainId}=value
   check(Number.isSafeInteger(totalCents)&&totalCents>0&&totalCents<=100000000)
-  check(Number.isInteger(people)&&people>=1&&people<=100)
+  // Older trips have a manual headcount, now used only for previews.
+  if(people!==undefined)check(Number.isInteger(people)&&people>=1&&people<=100)
   check(mountainId===null||mountains.some(m=>m.id===mountainId))
-  return {totalCents,people,mountainId}
+  const stay={totalCents,mountainId}
+  if(people!==undefined)stay.people=people
+  if(value.url!==undefined){
+    stay.url=rentalUrl(value.url)
+    check(stay.url)
+  }
+  return stay
 }
 
 export async function parseTrip(body,now=Date.now()) {
@@ -57,9 +65,16 @@ export async function parseTrip(body,now=Date.now()) {
 export function parseVote(body,poll) {
   check(typeof body?.token==='string' && /^[a-f0-9]{64}$/.test(body.token))
   const key=createHash('sha256').update(body.token).digest('hex')
-  const vote={name:label(body.name,32),
-    mountains:choices(body.mountains,10,id=>poll.mountains.some(m=>m.id===id)),
-    days:choices(body.days,14,d=>poll.days.includes(d))}
+  const vote={name:label(body.name,32),mountains:[],days:[]}
+  if(body.rsvp!==undefined){
+    check(['yes','maybe','no'].includes(body.rsvp))
+    vote.rsvp=body.rsvp
+    // A decline replaces any previous preferences. An RSVP alone is also valid.
+    if(vote.rsvp==='no'||(Array.isArray(body.mountains)&&!body.mountains.length&&
+      Array.isArray(body.days)&&!body.days.length))return {key,vote}
+  }
+  vote.mountains=choices(body.mountains,10,id=>poll.mountains.some(m=>m.id===id))
+  vote.days=choices(body.days,14,d=>poll.days.includes(d))
   return {key,vote}
 }
 export function parseComment(body){
@@ -86,7 +101,7 @@ export async function handleTrips(req,res) {
       let bytes=0
       for await(const part of req){
         bytes+=part.length
-        if(bytes>4096) return reply(413,null)
+        if(bytes>8192) return reply(413,null)
         parts.push(part)
       }
       body=JSON.parse(Buffer.concat(parts).toString())

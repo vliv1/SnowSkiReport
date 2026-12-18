@@ -85,3 +85,37 @@ test('lodging accepts whole cents and a headcount, scoped to a selected mountain
     await assert.rejects(parseTrip({...trip,lodging:{...lodging,...invalid}},now),/Invalid poll input/)
   }
 })
+
+test('RSVP edits replace the original response and declining clears old votes',async()=>{
+  const poll=await parseTrip(trip,now)
+  const ballots={}
+  for(const rsvp of ['yes','maybe','no']){
+    const {key,vote}=parseVote({...ballot,rsvp},poll)
+    ballots[key]=vote
+    const result=publicTrip({...poll,ballots})
+    assert.equal(result.votes.length,1)
+    assert.equal(result.votes[0].rsvp,rsvp)
+    assert.equal(combinations(result)[0].count,rsvp==='no'?0:1)
+  }
+  assert.deepEqual(Object.values(ballots)[0],{name:'Sam',rsvp:'no',mountains:[],days:[]})
+  for(const rsvp of [true,null,'Yes','',1,{}])
+    assert.throws(()=>parseVote({...ballot,rsvp},poll),/Invalid poll input/)
+  for(const rsvp of ['yes','maybe']){
+    const {vote}=parseVote({...ballot,rsvp,mountains:[],days:[]},poll)
+    assert.equal(vote.rsvp,rsvp)
+    assert.throws(()=>parseVote({...ballot,rsvp,days:[]},poll),/Invalid poll input/)
+  }
+})
+
+test('the rental listing is optional, persisted and restricted to public HTTPS format',async()=>{
+  const base={totalCents:89000,mountainId:null}
+  const url='https://www.airbnb.com/rooms/123?guests=4'
+  for(const lodging of [base,{...base,url}]){
+    const parsed=await parseTrip({...trip,lodging},now)
+    assert.deepEqual(publicTrip({...parsed,ballots:{}}).lodging,lodging)
+  }
+  for(const url of ['javascript:alert(1)','//example.com','https://',42,'https://example.com/a b',
+    'https://user:secret@example.com','http://example.com','https://example.com/'+'x'.repeat(2048)]){
+    await assert.rejects(parseTrip({...trip,lodging:{...base,url}},now),/Invalid poll input/)
+  }
+})

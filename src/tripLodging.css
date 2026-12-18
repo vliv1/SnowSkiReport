@@ -7,6 +7,8 @@
 .stay-split strong{font-size:20px;color:#9ef5dc;letter-spacing:-.025em}
 .trip-stay .hub-line:last-child{margin-bottom:0}
 .trip-stay select{min-width:0}
+.stay-link{display:inline-flex;gap:7px;align-items:center;color:#a4e6ff;margin:0 0 14px;text-decoration:underline;text-underline-offset:3px;max-width:100%}
+.stay-link svg{flex:none}
 .trip-stay .hub-line label{flex-basis:150px}
 .stay-price strong{font-size:19px;color:#99f3de;font-variant-numeric:tabular-nums}
 .trip-costs input[readonly]{color:#bcdbed;border-color:transparent;background:#0f1e35}
