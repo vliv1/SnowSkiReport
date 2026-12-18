@@ -1,6 +1,6 @@
 import { useState, useMemo, useRef, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Activity, MountainSnow, Radar, Bookmark, Compass, LocateFixed, ArrowUpRight, Search, MapPin, Globe2, Plus, X, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Activity, BedDouble, MountainSnow, Radar, Bookmark, Compass, LocateFixed, ArrowUpRight, Search, MapPin, Globe2, Plus, X, ChevronLeft, ChevronRight } from 'lucide-react'
 import {miles, resorts as featuredResorts, type Resort} from './resorts'
 import {ActiveResorts} from './ActiveResorts'
 import {restoreAdditions, type DirectoryState} from './directory'
@@ -11,6 +11,7 @@ import { loadPrefs } from './Planner'
 import { Shortcuts, Trails, useStars } from './TrailExplorer'
 import { pilots } from './trails'
 import { Planner } from './Planner'
+import { Stays } from './Stays'
 import { Pulse, usePulse } from './MountainPulse'
 import './style.css'
 import './directory.css'
@@ -34,7 +35,7 @@ function Details({ r, close, stars, initial, bookmark }: {
   const reading=useDetailWeather(r)
   const [lighting,setLighting]=useState<LightingMode>('Auto')
   const [mode,setMode]=useState("Auto")
-  const [panel, setPanel] = useState<'weather'|'radar'|'trails'>(initial === undefined ? 'weather' : 'trails')
+  const [panel, setPanel] = useState<'weather'|'radar'|'trails'|'stays'>(initial === undefined ? 'weather' : 'trails')
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => ref.current?.showModal(), [])
   return <dialog className="profile" ref={ref} onClose={close} aria-label={r.name}>
@@ -70,8 +71,10 @@ function Details({ r, close, stars, initial, bookmark }: {
       <button className="location" aria-pressed={panel==='weather'} onClick={()=>setPanel('weather')}>Weather & map</button>
       {!legend.startsWith('Sample') && <button className="location" aria-pressed={panel==='radar'} onClick={()=>setPanel('radar')}><Radar/>Snow radar</button>}
       {pilots[r.name] && <button className="location" aria-pressed={panel==='trails'} onClick={()=>setPanel('trails')}>Trails & live</button>}
+      {!legend.startsWith('Sample') && <button className="location" aria-pressed={panel==='stays'} onClick={()=>setPanel('stays')}><BedDouble/>Stays nearby</button>}
     </div>
     {panel==='radar' && <RadarPanel r={r}/>}
+    {panel==='stays' && <Stays places={[r]} heading={'Stays near '+r.name}/>}
     {panel==='trails' && <Trails name={r.name} stars={stars} initial={initial ?? ''} />}
     {panel==='weather' && <PlanningWeather r={r}/>}
     {panel==='weather' && <div className="profile-grid"><section><Forecast r={r}/></section>

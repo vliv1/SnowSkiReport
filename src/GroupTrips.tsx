@@ -6,6 +6,7 @@ import {toResort} from './directory'
 import sources from './sources.json'
 import {combinations,confirmedCount,dateText,today,readLocal,storeLocal,type Poll,type Vote,type HubProps} from './tripTools'
 import {TripCosts} from './TripCosts'
+import {Stays} from './Stays'
 import {StayFields,readStay,stayDraft,type SaveStay} from './TripLodging'
 
 const recentKey='slope.group.recent'
@@ -251,6 +252,10 @@ function Results({poll,watch,saveStay}:Pick<HubProps,'watch'>&{poll:Poll;saveSta
       </div>
     </div>
     <TripCosts key={poll.code} poll={poll} saveStay={saveStay}/>
+    <Stays key={'stays'+poll.code} heading="Find a place to stay"
+      places={best[0].count?[...new Map([best[0].area,...poll.mountains].map(m=>[m.id,m])).values()]:poll.mountains}
+      start={poll.start>=today()?poll.start:undefined} end={poll.start>=today()?poll.end:undefined}
+      guests={confirmedCount(poll.votes)||poll.votes.length||2}/>
   </>
 }
 

@@ -1,0 +1,13 @@
+.stays .tag{display:inline-flex;align-items:center;gap:6px}
+.stays h3{margin-top:22px}
+.stay-providers{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0 8px}
+.stay-providers a{text-decoration:none}
+.stay-radius{margin:10px 0 12px}
+.stay-kind{display:inline-flex;flex-direction:column;gap:6px;margin-bottom:12px;min-width:220px}
+.stay-list{list-style:none;padding:0;margin:8px 0 14px;max-height:520px;overflow-y:auto}
+.stay-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.stay-miles{color:#9ef5dc;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+.stay-actions{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:6px;font-size:14px}
+.stay-actions a{display:inline-flex;align-items:center;gap:5px;color:#a4e6ff;text-decoration:underline;text-underline-offset:3px}
+.stay-credit{display:block;margin-top:6px;color:#9fb3c8}
+.stay-credit a{text-decoration:underline}
