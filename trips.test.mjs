@@ -62,3 +62,15 @@ test('comments require a name and bounded plain text',async()=>{
   assert.throws(()=>parseComment({name:' ',text:'Hello'}))
   assert.equal(parseComment({name:'Pat',text:' Hi\nall '}).text,'Hi\nall')
 })
+
+test('organizer names are validated separately from private ownership credentials',async()=>{
+  const poll=await parseTrip({...trip,organizer:'  Morgan  '},now)
+  assert.equal(poll.organizer,'Morgan')
+  for(const organizer of ['  ','a'.repeat(33),'foo\nbar',123])
+    await assert.rejects(parseTrip({...trip,organizer},now),/Invalid poll input/)
+  const row={...poll,ballots:{},owner:'private'}
+  const result=publicTrip({...row,organizer_name:poll.organizer})
+  assert.equal(result.organizer,'Morgan')
+  assert.ok(!('owner' in result))
+  assert.equal(publicTrip({...trip,ballots:{}}).organizer,null)
+})

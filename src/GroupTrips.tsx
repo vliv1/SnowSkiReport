@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react'
 import {useQuery,useQueryClient} from '@tanstack/react-query'
-import {Copy,Trash2,Users} from 'lucide-react'
+import {Copy,Pencil,Trash2,UserRound,Users} from 'lucide-react'
 import {useResorts} from './ActiveResorts'
 import {toResort} from './directory'
 import sources from './sources.json'
@@ -30,6 +30,7 @@ async function request(code='',body?:unknown,method=code?'PUT':'POST'):Promise<P
 function Create({join}:{join:(code:string)=>void}){
   const resorts=useResorts()
   const [title,setTitle]=useState('')
+  const [organizer,setOrganizer]=useState('')
   const [mountains,setMountains]=useState<string[]>([])
   const [start,setStart]=useState(today(1))
   const [end,setEnd]=useState(today(2))
@@ -48,7 +49,7 @@ function Create({join}:{join:(code:string)=>void}){
     try{
       const owner=Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('')
       if(!storeLocal('slope.trip.storageCheck',true)) throw Error('Enable browser storage to keep your trip controls.')
-      const poll=await request('',{title,mountains,days,start,end,owner})
+      const poll=await request('',{title,organizer,mountains,days,start,end,owner})
       storeLocal(ownerKey(poll.code),owner)
       client.setQueryData(['poll',poll.code],poll)
       join(poll.code)
@@ -59,6 +60,9 @@ function Create({join}:{join:(code:string)=>void}){
     <h2>Plan a group trip</h2>
     <p>Pick a few options, then invite friends to vote. Use this same browser to cancel, reopen or delete your trip. Clearing site data removes those controls.</p>
     <label>Trip name<input maxLength={72} placeholder="Weekend on the slopes" value={title} onChange={e=>setTitle(e.target.value)}/></label>
+    <label>Organizer name<input required maxLength={32} placeholder="First name or nickname" value={organizer} onChange={e=>setOrganizer(e.target.value)}/>
+      <small>Everyone with the invite can see this name.</small>
+    </label>
     <h3>Mountains · {mountains.length}/10</h3>
     <div className="hub-options">{resorts.map(r=>{
       const id=r.id??(sources as Record<string,string[]>)[r.name][0]
@@ -84,7 +88,7 @@ function Create({join}:{join:(code:string)=>void}){
       <div className="hub-options hub-dates">{dates.map(d=><button key={d} aria-pressed={days.includes(d)}
         disabled={!days.includes(d)&&days.length>=14} onClick={()=>setDays(toggle(days,d))}>{dateText(d)}</button>)}</div>
     </>}
-    <button className="primary" disabled={busy||!title.trim()||!days.length||!mountains.length} onClick={create}>{busy?'Creating…':'Create invite code'}</button>
+    <button className="primary" disabled={busy||!title.trim()||!organizer.trim()||!days.length||!mountains.length} onClick={create}>{busy?'Creating…':'Create invite code'}</button>
     {error&&<p role="alert">{error}</p>}
   </section>
 }
@@ -289,53 +293,78 @@ export default function GroupTrips({watch}:HubProps){
   const poll=useQuery({queryKey:['poll',code],enabled:!!code,queryFn:()=>request(code),refetchInterval:10000,retry:false})
   const client=useQueryClient()
   const owns=!!code&&!!readLocal<string>(ownerKey(code),'')
-  const [deleting,setDeleting]=useState(false)
-  const [deleteError,setDeleteError]=useState('')
+  const [managing,setManaging]=useState(false)
+  const [manageError,setManageError]=useState('')
+  const [draft,setDraft]=useState<string|null>(null)
   function join(id:string){
+    setDraft(null)
     history.replaceState(history.state,'',location.pathname+location.search+(id?'#trip='+id:''))
-    setDeleteError('')
+    setManageError('')
     setCode(id)
   }
   async function changeStatus(cancelled:boolean){
     const question=cancelled?'Cancel this trip for everyone? Votes and comments will be kept so you can reopen it.':'Reopen voting and comments for everyone with the original link?'
-    if(!window.confirm(question))return
-    setDeleting(true)
-    setDeleteError('')
+    if(window.confirm(question))await updateTrip({cancelled})
+  }
+  async function updateTrip(change:{organizer:string}|{cancelled:boolean}){
+    setManaging(true)
+    setManageError('')
     try{
-      const updated=await request(code,{token:readLocal<string>(ownerKey(code),''),cancelled},'PATCH')
+      const updated=await request(code,{token:readLocal<string>(ownerKey(code),''),...change},'PATCH')
       await client.cancelQueries({queryKey:['poll',code]})
       client.setQueryData(['poll',code],updated)
-    }catch(e){setDeleteError((e as Error).message)}
-    finally{setDeleting(false)}
+      setDraft(null)
+    }catch(e){setManageError((e as Error).message)}
+    finally{setManaging(false)}
   }
   async function removeTrip(){
     if(!window.confirm('Permanently delete this trip, votes and comments for everyone? This can’t be undone.')) return
-    setDeleting(true)
-    setDeleteError('')
+    setManaging(true)
+    setManageError('')
     try{
       await request(code,{token:readLocal<string>(ownerKey(code),'')},'DELETE')
       storeLocal(ownerKey(code),null)
       storeLocal(recentKey,readLocal<string[]>(recentKey,[]).filter(c=>c!==code))
       client.removeQueries({queryKey:['poll',code]})
       join('')
-    }catch(e){setDeleteError((e as Error).message)}
-    finally{setDeleting(false)}
+    }catch(e){setManageError((e as Error).message)}
+    finally{setManaging(false)}
   }
   useEffect(()=>{
     if(poll.data&&!poll.error) storeLocal(recentKey,[code,...readLocal<string[]>(recentKey,[]).filter(c=>c!==code)].slice(0,6))
   },[code,poll.data,poll.error])
   if(code)return <>
-    <div className="hub-line">
-      <button className="location" onClick={()=>join('')}>← All group trips</button>
-      {owns&&poll.data&&!poll.error&&<>
-        <span className="tag">Organizer</span>
-        <button className="location" disabled={deleting} onClick={()=>changeStatus(!poll.data.cancelled)}>
+    <div className="trip-toolbar">
+      <button className="location" disabled={managing} onClick={()=>join('')}>← All group trips</button>
+      {owns&&poll.data&&!poll.error&&<div className="organizer-actions">
+        <button className="location" disabled={managing} onClick={()=>changeStatus(!poll.data.cancelled)}>
           {poll.data.cancelled?'Reopen trip':'Cancel trip'}
         </button>
-        <button className="location" disabled={deleting} onClick={removeTrip}><Trash2/> Delete trip</button>
-      </>}
+        <button className="location" disabled={managing} onClick={removeTrip}><Trash2/> Delete trip</button>
+      </div>}
+      {poll.data&&!poll.error&&(owns||poll.data.organizer)&&<div className="trip-organizer">
+        <UserRound aria-hidden="true"/>
+        <div><span className="tag">Organizer</span>
+          {poll.data.organizer&&<strong>{poll.data.organizer}</strong>}
+        </div>
+        {owns&&<button aria-label={poll.data.organizer?'Edit organizer name':'Add organizer name'}
+          aria-expanded={draft!==null} disabled={managing}
+          onClick={()=>{setManageError('');setDraft(draft===null?poll.data.organizer??'':null)}}>
+          {poll.data.organizer?<Pencil size={16}/>:'Add name'}
+        </button>}
+      </div>}
     </div>
-    {deleteError&&<p role="alert">{deleteError}</p>}
+    {owns&&poll.data&&!poll.error&&draft!==null&&<form className="hub-panel organizer-edit"
+      onSubmit={e=>{e.preventDefault();void updateTrip({organizer:draft.trim()})}}>
+      <div className="hub-line">
+        <label>Organizer name<input required autoFocus maxLength={32} value={draft}
+          disabled={managing} onChange={e=>setDraft(e.target.value)} placeholder="First name or nickname"/></label>
+        <button className="primary" disabled={managing||!draft.trim()}>Save name</button>
+        <button type="button" className="location" disabled={managing} onClick={()=>{setDraft(null);setManageError('')}}>Discard</button>
+      </div>
+      <small>Everyone with the invite can see this name.</small>
+    </form>}
+    {manageError&&<p role="alert">{manageError}</p>}
     {poll.isPending&&<p>Opening trip…</p>}
     {poll.error&&<p role="alert">{poll.error.message} <button onClick={()=>poll.refetch()}>Retry</button></p>}
     {poll.data&&!(poll.error instanceof PollError&&poll.error.status===404)&&<Results key={code} poll={poll.data} watch={watch}/>}
