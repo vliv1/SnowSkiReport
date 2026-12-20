@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import {TripDateInput} from './TripDateInput'
 import {OrganizerAccess,PasswordFields,organizerRequest,type Access} from './TripAccess'
 import {RecoveryEmail,AddRecovery,TripRecovery} from './TripRecovery'
 import {LocalAdmin} from './LocalAdmin'
@@ -91,13 +92,13 @@ function Create({join}:{join:(code:string)=>void}){
     <p>Save more resorts in Discover to include them here.</p>
     <h3>Trip dates</h3>
     <div className="field-row">
-      <label>Start date<input type="date" min={today()} max={today(365)} value={start} onChange={e=>{
+      <label>Start date<TripDateInput min={today()} max={today(365)} value={start} onChange={e=>{
         const next=e.target.value
         setStart(next)
         if(next>end)setEnd(next)
         setDays(undefined)
       }}/></label>
-      <label>End date<input type="date" min={start||today()} max={today(365)} value={end}
+      <label>End date<TripDateInput min={start||today()} max={today(365)} value={end}
         onChange={e=>{setEnd(e.target.value);setDays(undefined)}}/></label>
     </div>
     {!validRange?<p role="alert">Choose a valid trip range within the next year.</p>:<>

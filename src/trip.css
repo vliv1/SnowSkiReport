@@ -23,11 +23,20 @@
    wraps to the next line stays one column wide instead of stretching full-width. */
 .field-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:10px;align-items:end;margin:14px 0}
 .hub-panel .field-row>label{display:grid;justify-content:stretch;margin:0;min-width:0}
-/* Keep native Safari date controls inside their grid track. */
-.hub-panel input[type=date]{
-  display:block;box-sizing:border-box;min-inline-size:0;inline-size:100%;max-inline-size:100%;
+/* iOS can add the native control's padding outside its percentage width.
+   Only the frame has padding and borders. The input fills its content box. */
+.trip-date-field{
+  display:flex;align-items:center;min-width:0;box-sizing:border-box;
+  padding:0 14px;border:var(--edge);border-radius:12px;background:#07162b;
 }
-.hub-panel input[type=date]::-webkit-date-and-time-value{text-align:left;min-height:1.5em}
+.hub-panel .trip-date-field input{
+  -webkit-appearance:none;appearance:none;
+  flex:1 1 0%;width:0;min-width:0;min-height:46px;margin:0;padding:0;
+  border:none;border-radius:0;background:transparent;
+}
+.trip-date-field:focus-within{outline:2px solid var(--glacier);outline-offset:2px}
+.hub-panel .trip-date-field input:focus-visible{outline:none}
+.trip-date-field input::-webkit-date-and-time-value{text-align:left;min-height:1.5em}
 .watch-fields label{flex-basis:13rem}
 @media(max-width:520px){
   .field-row,.watch-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}

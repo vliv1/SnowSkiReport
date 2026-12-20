@@ -1,3 +1,4 @@
+import {TripDateInput} from './TripDateInput'
 import {useState} from 'react'
 import {useQuery} from '@tanstack/react-query'
 import {BedDouble, ExternalLink, MapPin} from 'lucide-react'
@@ -72,11 +73,11 @@ export function Stays({places,start:initialStart,end:initialEnd,guests:initialGu
 
     <h3>Check availability{places.length<2&&' · '+place.name}</h3>
     <div className="field-row">
-      <label>Check-in<input type="date" min={today()} value={start} onChange={e=>{
+      <label>Check-in<TripDateInput min={today()} value={start} onChange={e=>{
         setStart(e.target.value)
         if(e.target.value>=end) setEnd(new Date(Date.parse(e.target.value)+86400000).toISOString().slice(0,10))
       }}/></label>
-      <label>Check-out<input type="date" min={start||today()} value={end} onChange={e=>setEnd(e.target.value)}/></label>
+      <label>Check-out<TripDateInput min={start||today()} value={end} onChange={e=>setEnd(e.target.value)}/></label>
       <label>Guests<select value={guests} onChange={e=>setGuests(+e.target.value)}>
         {Array.from({length:16},(_,i)=><option key={i+1} value={i+1}>{i+1}</option>)}</select></label>
     </div>

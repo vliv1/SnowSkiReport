@@ -1,3 +1,4 @@
+import {TripDateInput} from './TripDateInput'
 import {useEffect,useState} from 'react'
 import {useQuery} from '@tanstack/react-query'
 import {BellRing} from 'lucide-react'
@@ -125,7 +126,7 @@ function Watches(props:HubProps){
         select({resort:resorts.find(r=>r.name===mountain)!,date,buffer:30,maxMinutes:300})
       }}>
         <label>Mountain<select value={mountain} onChange={e=>pick(e.target.value)}>{resorts.map(r=><option key={r.name}>{r.name}</option>)}</select></label>
-        <label>Ski date<input type="date" required min={today()} max={today(365)} value={date} onChange={e=>change(e.target.value)}/></label>
+        <label>Ski date<TripDateInput required min={today()} max={today(365)} value={date} onChange={e=>change(e.target.value)}/></label>
         <button className="primary"><BellRing/> Watch trip</button>
       </form>
       {failed&&<p role="alert">Storage unavailable. Watches will only last until you leave this view.</p>}
