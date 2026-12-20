@@ -71,7 +71,7 @@ export function Stays({places,start:initialStart,end:initialEnd,guests:initialGu
       {places.map((p,i)=><option key={p.id??p.name} value={i}>{p.name}</option>)}</select></label>}
 
     <h3>Check availability{places.length<2&&' · '+place.name}</h3>
-    <div className="hub-line">
+    <div className="field-row">
       <label>Check-in<input type="date" min={today()} value={start} onChange={e=>{
         setStart(e.target.value)
         if(e.target.value>=end) setEnd(new Date(Date.parse(e.target.value)+86400000).toISOString().slice(0,10))

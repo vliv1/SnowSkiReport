@@ -90,7 +90,7 @@ function Create({join}:{join:(code:string)=>void}){
     })}</div>
     <p>Save more resorts in Discover to include them here.</p>
     <h3>Trip dates</h3>
-    <div className="hub-line">
+    <div className="field-row">
       <label>Start date<input type="date" min={today()} max={today(365)} value={start} onChange={e=>{
         const next=e.target.value
         setStart(next)
