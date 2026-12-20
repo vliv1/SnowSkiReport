@@ -19,6 +19,7 @@ import './style.css'
 import './directory.css'
 import './midnight.css'
 import {MotionProvider,MotionSetting,useReducedMotion,useHeaderLight} from './AtmosphericTheme'
+import {Boundary} from './Boundary'
 import './atmospheric.css'
 
 const demo = legend.startsWith('Sample')
@@ -72,7 +73,6 @@ function Details({ r, close, stars, initial, bookmark }: {
       <button className="location" onClick={()=>{setLighting('Night');setMode('Snowstorm')}}>Night snowstorm</button>
       <button className="location" onClick={()=>{setLighting('Auto');setMode('Auto')}}>Reset to auto</button>
     </div>
-    <MotionSetting/>
     {night&&<small>Moon position, auroras and shooting stars are illustrated.</small>}
     <div className="flex flex-wrap gap-2 my-4">
       <button className="location" aria-pressed={panel==='weather'} onClick={()=>setPanel('weather')}>Weather & map</button>
@@ -355,4 +355,4 @@ function Home({directory,setAdditions}:{directory:DirectoryState;setAdditions:(n
     </main>
     {detail && <Details bookmark={pin(detail)} r={detail} stars={stars} initial={initial} close={() => {setInitial(undefined); show(undefined)}} />}</>
 }
-createRoot(document.getElementById('root')!).render(<Provider><MotionProvider><App /></MotionProvider></Provider>)
+createRoot(document.getElementById('root')!).render(<Provider><MotionProvider><Boundary><App /></Boundary></MotionProvider></Provider>)

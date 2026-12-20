@@ -4,6 +4,9 @@
 :root{--midnight:#060d19;--alpine:#101d30;--glacier:#70d6ff;--aurora:#9675ff;--mint:#64e4b8;--gold:#ffd166;--muted:#adc0d9;--edge:1px solid #283a52}
 body{color:#f4f8ff;font:15px/1.5 Inter,system-ui,sans-serif;background:var(--midnight);min-height:100vh}
 .wrap{width:min(1180px,92%);margin:auto}
+.boundary{max-width:460px;margin:16vh auto;padding:clamp(24px,4vw,36px);text-align:center;display:grid;gap:14px;justify-items:center}
+.boundary strong{font-size:22px;letter-spacing:-.5px}
+.boundary p{color:var(--muted);margin:0;line-height:1.55}
 header{position:sticky;top:0;z-index:6;background:#060d19f2;backdrop-filter:blur(18px);border-bottom:var(--edge)}
 header .wrap{min-height:78px}
 strong{font-size:23px;letter-spacing:-1px}
