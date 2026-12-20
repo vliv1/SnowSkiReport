@@ -32,7 +32,7 @@ export function Sky({reading,mode,lighting='Auto'}:Props){
   const wind=mode==='Snowstorm'?28:reading?.wind??8
   const strength=mode==='Auto'?reading?.sky.strength??1:mode==='Snowstorm'?2.4:1
   return <>
-    <Air sky={reading?.sky} light={light} wind={wind} mode={mode}/>
+    <Air scene={scene} sky={reading?.sky} light={light} wind={wind} mode={mode}/>
     {(scene==='Snow'||scene==='Rain'||scene==='Mixed')&&
       <Atmosphere key={scene} scene={scene} wind={wind} strength={strength}/>}
   </>

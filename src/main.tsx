@@ -18,6 +18,8 @@ import {MoonSummary} from './Moon'
 import './style.css'
 import './directory.css'
 import './midnight.css'
+import {MotionProvider,MotionSetting,useReducedMotion,useHeaderLight} from './AtmosphericTheme'
+import './atmospheric.css'
 
 const demo = legend.startsWith('Sample')
 const addedKey = 'slopesync.added.v1'
@@ -70,7 +72,8 @@ function Details({ r, close, stars, initial, bookmark }: {
       <button className="location" onClick={()=>{setLighting('Night');setMode('Snowstorm')}}>Night snowstorm</button>
       <button className="location" onClick={()=>{setLighting('Auto');setMode('Auto')}}>Reset to auto</button>
     </div>
-    {night&&<small>Current lunar phase · Moon position and mountain lighting are illustrated.</small>}
+    <MotionSetting/>
+    {night&&<small>Moon position, auroras and shooting stars are illustrated.</small>}
     <div className="flex flex-wrap gap-2 my-4">
       <button className="location" aria-pressed={panel==='weather'} onClick={()=>setPanel('weather')}>Weather & map</button>
       {!legend.startsWith('Sample') && <button className="location" aria-pressed={panel==='radar'} onClick={()=>setPanel('radar')}><Radar/>Snow radar</button>}
@@ -87,8 +90,10 @@ function Details({ r, close, stars, initial, bookmark }: {
     </div>
   </dialog>
 }
-function HomeLanding({pool,reading,prefs,point,explore,go,myMountains,discover}:{
+function HomeLanding({pool,index,setIndex,reading,prefs,point,explore,go,myMountains,discover}:{
   pool:Resort[]
+  index:number
+  setIndex:(next:(index:number)=>number)=>void
   reading:(r:Resort)=>(Conditions & Reading)|undefined
   prefs:Preferences
   point?:GeolocationCoordinates
@@ -99,12 +104,12 @@ function HomeLanding({pool,reading,prefs,point,explore,go,myMountains,discover}:
 }){
   const [term,setTerm]=useState('')
   const list=pool
-  const [index,setIndex]=useState(()=>list.length?Math.floor(Math.random()*list.length):0)
+  const reduced=useReducedMotion()
   useEffect(()=>{
-    if(list.length<2) return
+    if(reduced||list.length<2) return
     const timer=setInterval(()=>setIndex(i=>i+1),300000) // rotate every 5 minutes
     return ()=>clearInterval(timer)
-  },[list.length])
+  },[list.length,reduced,setIndex])
   const featured=list.length?list[index%list.length]:undefined
   const report=useReport(featured?pilots[featured.name]?.key??'':'')
   if(!featured) return null
@@ -124,7 +129,7 @@ function HomeLanding({pool,reading,prefs,point,explore,go,myMountains,discover}:
       <Scenery r={featured} key={featured.name} night={data?.sky.light==='Night'}/>
       <Sky reading={data} mode="Auto"/>
       <div className="relative">
-        <div className="tag spotlight-label">Mountain spotlight</div>
+        <div className="tag spotlight-label">Mountain spotlight{demo?' · Sample':''}</div>
         <p className="flex items-center gap-2"><MapPin size={16}/>{featured.region}{point&&' · '+miles(featured,point)+' mi'}</p>
         <h1 className={featured.name.length>24?'long-name':''}>{featured.name}</h1>
         <SurfaceChip r={featured}/>
@@ -219,6 +224,10 @@ function Home({directory,setAdditions}:{directory:DirectoryState;setAdditions:(n
   }).sort((a,b)=>(b.score.trip??b.score.match)-(a.score.trip??a.score.match))
   const best=picks[0]
   const featured = list.length ? list[index % list.length] : undefined
+  const pool=resorts.filter(r=>!r.id)
+  const [homeIndex,setHomeIndex]=useState(()=>Math.floor(Math.random()*pool.length))
+  const spotlight=page==='home'?pool[homeIndex%pool.length]:page==='discover'&&!worldwide?featured:undefined
+  const headerLight=useHeaderLight(spotlight?reading(spotlight)?.sky.light:undefined)
   function toggle(r:Resort) {
     const active=saved.includes(r.name)
     function persist(key:string,next:string[]|Resort[]){
@@ -255,7 +264,7 @@ function Home({directory,setAdditions}:{directory:DirectoryState;setAdditions:(n
       () => message('Location unavailable. Try searching by state or country.'), { timeout: 10000 })
   }
   return <>
-    <header><div className="wrap flex items-center justify-between gap-4 flex-wrap">
+    <header data-light={headerLight}><div className="wrap flex items-center justify-between gap-4 flex-wrap">
       <button className="brand flex items-center gap-2" aria-label="Carvebound home" aria-current={page==='home'?'page':undefined} onClick={()=>navigate('home')}><img src="/carvebound.svg" width="39" height="36" alt=""/>Carvebound</button>
       <nav className="flex gap-6">{['Discover', 'My Mountains'].map((label, i) =>
         <button key={label} aria-pressed={page==='discover' && mine === !!i} onClick={() => { navigate('discover'); filter(!!i); setMap(false); select(0); search('') }}>
@@ -267,9 +276,9 @@ function Home({directory,setAdditions}:{directory:DirectoryState;setAdditions:(n
       </nav>
       <button className="location" onClick={nearby}><LocateFixed />{point ? 'Clear location' : 'Use location'}</button>
     </div></header>
-    <main className="wrap">
+    <main className="wrap" key={page+(page==='discover'&&mine?'-saved':'')}>
       <p role="status">{notice}</p>
-      {page==='home'?<HomeLanding pool={resorts.filter(r=>!r.id)} reading={reading} prefs={prefs} point={point}
+      {page==='home'?<HomeLanding pool={pool} index={homeIndex} setIndex={setHomeIndex} reading={reading} prefs={prefs} point={point}
         discover={term=>{navigate('discover');findMountain();search(term)}} explore={r=>show(r)} go={navigate} myMountains={()=>{navigate('discover');filter(true);setMap(false);select(0);search('')}}/>
       : page==='pulse'?<Pulse store={pulse} saved={saved} open={show} initial={initialPulse}
         add={name=>{const r=resorts.find(item=>item.name===name); if (r && !saved.includes(name)) toggle(r)}}/> : page==='planner' ? <Planner key={inviteVersion} point={point} nearby={nearby} open={show} saved={saved}/> : <>
@@ -331,7 +340,7 @@ function Home({directory,setAdditions}:{directory:DirectoryState;setAdditions:(n
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {list.map(r => <article key={r.name} className="relative mountain-card">
           <button className="block w-full text-left" onClick={() => show(r)}>
-            <div className="relative h-40 overflow-hidden"><Scenery r={r} card/>
+            <div className="relative card-photo overflow-hidden"><Scenery r={r} card/>
               <div className="absolute bottom-4 left-5"><b>{r.name}</b><p>{r.region}{point && ' · ' + miles(r, point) + ' mi'}</p></div>
               <BaseDepth r={r}/>
             </div>
@@ -342,7 +351,8 @@ function Home({directory,setAdditions}:{directory:DirectoryState;setAdditions:(n
         {list.map(r=><p key={r.name}>{r.name} · <Credits r={r}/></p>)}
       </details>}</>}</>}
       {!demo && <DirectoryCredit/>}
+      <footer className="experience-settings"><MotionSetting/></footer>
     </main>
     {detail && <Details bookmark={pin(detail)} r={detail} stars={stars} initial={initial} close={() => {setInitial(undefined); show(undefined)}} />}</>
 }
-createRoot(document.getElementById('root')!).render(<Provider><App /></Provider>)
+createRoot(document.getElementById('root')!).render(<Provider><MotionProvider><App /></MotionProvider></Provider>)

@@ -1,3 +1,4 @@
+import {MountainLoading} from './AtmosphericTheme'
 import { lazy, Suspense, type ReactNode } from 'react'
 import { Snowflake, Wind, Thermometer, MountainSnow, ArrowUpRight, Layers } from 'lucide-react'
 import { weather } from './weather'
@@ -50,7 +51,7 @@ export function Forecast({ r }: { r: Resort }) {
     <h3>Seven-day snowfall forecast</h3>
     {q.data && <>
       <small>Full local days in inches · Model time {q.data.time} local</small>
-      <Suspense fallback="Loading chart…"><SnowChart days={q.data.days} /></Suspense>
+      <Suspense fallback={<MountainLoading label="Loading chart"/>}><SnowChart days={q.data.days} /></Suspense>
     </>}
     <div className="flex justify-between items-center text-sm">
       <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo ↗</a>
@@ -62,7 +63,7 @@ export function Forecast({ r }: { r: Resort }) {
   </>
 }
 export function ResortMap({ r }: { r: Resort }) {
-  return <Suspense fallback="Loading map…"><MountainMap r={r} /></Suspense>
+  return <Suspense fallback={<MountainLoading label="Loading map"/>}><MountainMap r={r} /></Suspense>
 }
 
 import {frames} from './journal'
@@ -138,7 +139,7 @@ export function SurfaceChip({r}: {r: Resort}) {
 
 const Atlas=lazy(()=>import('./Atlas'))
 export function DiscoveryMap(props:{list:Resort[];open:(r:Resort)=>void}){
-  return <Suspense fallback="Loading map…"><Atlas {...props}/></Suspense>
+  return <Suspense fallback={<MountainLoading label="Loading map"/>}><Atlas {...props}/></Suspense>
 }
 
 import type {MapProps} from './trails'
@@ -147,7 +148,7 @@ import {pilots} from './trails'
 import {SkiOutlook} from './SkiOutlook'
 const Overlay=lazy(()=>import('./TrailMap'))
 export function Geographic(props:MapProps){
-  return <Suspense fallback="Loading trails…"><Overlay {...props}/></Suspense>
+  return <Suspense fallback={<MountainLoading label="Loading trails"/>}><Overlay {...props}/></Suspense>
 }
 import {useReport, useSnow, type SnowData} from './useReports'
 export {useReport}
@@ -225,7 +226,7 @@ export function PlanningWeather({r}:{r:Resort}){
 
 const SnowRadar = lazy(() => import('./SnowRadar'))
 export function RadarPanel({r}: {r: Resort}) {
-  return <Suspense fallback="Loading snow radar…"><SnowRadar r={r}/></Suspense>
+  return <Suspense fallback={<MountainLoading label="Loading snow radar"/>}><SnowRadar r={r}/></Suspense>
 }
 
 import {loadStormFeed} from './stormFeed'

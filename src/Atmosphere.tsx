@@ -1,13 +1,14 @@
+import {useReducedMotion} from './AtmosphericTheme'
 import {useEffect,useRef} from 'react'
 import type {Scene} from './weather'
 
 export function Atmosphere({scene,wind,strength}:{scene:Scene;wind:number;strength:number}){
+  const reduced=useReducedMotion()
   const ref=useRef<HTMLCanvasElement>(null)
   useEffect(()=>{
     const canvas=ref.current!
     const ctx=canvas.getContext('2d')
     if(!ctx||scene==='Dry'||scene==='Unknown')return
-    const motion=matchMedia('(prefers-reduced-motion: reduce)')
     let id=0,previous=0,w=0,h=0
     const particles=Array.from({length:720},(_,i)=>{
       const rain=scene==='Rain'||(scene==='Mixed'&&i%2===0)
@@ -43,7 +44,7 @@ export function Atmosphere({scene,wind,strength}:{scene:Scene;wind:number;streng
           ctx!.fillStyle='white';ctx!.arc(x,y,(2.1+.45*strength)*d,0,Math.PI*2);ctx!.fill()
         }
       }
-      if(!motion.matches&&!document.hidden)id=requestAnimationFrame(draw)
+      if(!reduced&&!document.hidden)id=requestAnimationFrame(draw)
     }
     function restart(){
       cancelAnimationFrame(id)
@@ -51,13 +52,11 @@ export function Atmosphere({scene,wind,strength}:{scene:Scene;wind:number;streng
     }
     const observer=new ResizeObserver(resize)
     observer.observe(canvas)
-    motion.addEventListener('change',restart)
     document.addEventListener('visibilitychange',restart)
     return ()=>{
       cancelAnimationFrame(id);observer.disconnect()
-      motion.removeEventListener('change',restart)
       document.removeEventListener('visibilitychange',restart)
     }
-  },[scene,wind,strength])
+  },[scene,wind,strength,reduced])
   return <canvas ref={ref} className="atmosphere" aria-hidden="true"/>
 }

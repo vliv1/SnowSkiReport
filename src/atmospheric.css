@@ -1,0 +1,68 @@
+/* Warm and cool horizon light behind the fixed mountain silhouette. */
+header[data-light="Day"]{--sky-color:#36678a}
+header[data-light="Sunrise"]{--sky-color:#ce8565}
+header[data-light="Sunset"]{--sky-color:#a14a75}
+header[data-light="Night"]{--sky-color:#273557}
+header nav button{text-shadow:0 1px 5px #020917;color:#d0def0}
+.light-layer:is(.Sunrise,.Sunset)::after{
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(105deg,#0613269c 5%,transparent 55%),
+    radial-gradient(ellipse 46% 16% at 75% 36%,#ffe1a488,transparent);
+}
+.light-layer.Sunset::after{filter:hue-rotate(-18deg)}
+.polar-sky{
+  position:absolute;inset:0 0 auto;height:min(55%,265px);pointer-events:none;z-index:-1;
+  overflow:hidden;mask-image:linear-gradient(black 65%,transparent);
+}
+.aurora,.aurora::after{
+  position:absolute;inset:-8% -10% 0;content:"";
+  background:url("./aurora.svg?inline") center / 100% 100% no-repeat;
+  filter:blur(7px);opacity:.57;animation:curtain 22s ease-in-out infinite alternate;
+}
+.aurora::after{transform:scaleX(-1) translateY(-13%);opacity:.62;animation:none}
+@keyframes curtain{
+  from{transform:translate(-4%,-6%) skewX(-9deg);opacity:.45}
+  to{transform:translate(4%,5%) skewX(11deg);opacity:.72}
+}
+.polar-sky i{
+  position:absolute;left:56%;top:6%;height:2px;width:86px;border-radius:100%;
+  background:linear-gradient(90deg,#fff,transparent);box-shadow:-4px 0 9px #9eeaff;
+  opacity:0;animation:meteor 26s 3s linear infinite;
+}
+.polar-sky i:last-child{left:84%;top:14%;animation-delay:16s;width:56px}
+@keyframes meteor{
+  0%{transform:rotate(-28deg)}
+  1%{opacity:.96}
+  3%,100%{opacity:0;transform:translate(-168px,90px) rotate(-28deg)}
+}
+.card-photo{height:clamp(202px,17vw,246px)}
+.card-photo>div:first-of-type{right:18px}
+.card-photo b{font-size:22px;overflow-wrap:anywhere}
+.card-photo p{margin-top:5px;font-size:13px}
+.card-photo>div:first-of-type::before{inset:-95px -24px -20px;background:linear-gradient(transparent,#061125 94%)}
+.mountain-card .stats{font-variant-numeric:tabular-nums;gap:12px 6px;font-size:14px}
+.mountain-card .stats span{gap:5px}
+.mountain-card .stats small{font-size:11px;color:#b5c8de}
+.mountain-card .stats svg{width:16px;height:16px}
+.mountain-card:focus-within{border-color:var(--glacier)}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  .card-photo :is(img,canvas){transition:transform .6s ease}
+  .mountain-card>button:hover .card-photo :is(img,canvas){transform:scale(1.045)}
+}
+.experience-settings{display:flex;justify-content:flex-end;margin:12px 0}
+.motion-setting{display:inline-flex;align-items:center;gap:9px;min-height:44px;cursor:pointer;font-size:13px}
+.motion-setting input{width:16px;height:16px;accent-color:var(--glacier)}
+.mountain-loading{display:grid;justify-items:center;padding:36px 10px;gap:12px;color:#bed4e7;font-size:14px}
+.mountain-loading span{
+  width:120px;height:36px;background:url("./ridgeline.svg?inline") 73% 50% / 410px 100%;
+  animation:alpine-glow 1.5s ease-in-out infinite alternate;
+}
+@keyframes alpine-glow{to{filter:brightness(1.9)}}
+[data-motion="reduced"] *{animation:none!important;transition:none!important}
+[data-motion="reduced"] *::before,[data-motion="reduced"] *::after{animation:none!important;transition:none!important}
+[data-motion="reduced"] :is(.mountain-card,.card-photo img,.card-photo canvas,.home-nav button){transform:none!important}
+@media(max-width:700px){
+  .polar-sky{height:180px}
+  .aurora{inset:-10% -20% 0 -48%}
+  .light-layer:is(.Sunrise,.Sunset)::after{background:linear-gradient(transparent 5%,#05112477 38%,#061326bb)}
+}

@@ -2,7 +2,7 @@
 header{
   --shade:linear-gradient(90deg,#060d19aa,transparent 25%,#060d19bb 40% 60%,transparent 75%,#060d19aa);
   background:var(--shade),url("./ridgeline.svg?inline") center / 100% 100% no-repeat,
-    radial-gradient(ellipse at bottom,#273557,var(--midnight) 90%);
+    radial-gradient(ellipse at bottom,var(--sky-color,#273557),var(--midnight) 90%);
 }
 @media(max-width:990px){
   header{
@@ -59,7 +59,7 @@ html{scroll-padding-top:128px}
 .mountain-card{transition:transform .22s,border-color .22s}
 @media(hover:hover){.mountain-card:hover{transform:translateY(-3px);border-color:#649abd}}
 @media(prefers-reduced-motion:no-preference){
-  main>section,.profile-body{animation:arrive .28s ease-out}
+  main,.profile-body{animation:arrive .28s ease-out}
   @keyframes arrive{from{opacity:.4;transform:translateY(4px)}}
 }
 

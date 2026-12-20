@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 240" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="curtain" x2="0" y2="1">
+      <stop stop-color="#7356fc" stop-opacity="0"/>
+      <stop offset=".48" stop-color="#8763ff" stop-opacity=".42"/>
+      <stop offset=".86" stop-color="#36d6d9" stop-opacity=".6"/>
+      <stop offset="1" stop-color="#58ffd0"/>
+    </linearGradient>
+    <path id="wave" d="M-30 205 C235 130 337 219 470 152 S659 136 790 97 S990 177 1230 107"/>
+  </defs>
+  <path d="M-30 205 C235 130 337 219 470 152 S659 136 790 97 S990 177 1230 107 V-30 H-30Z" fill="url(#curtain)"/>
+  <use href="#wave" fill="none" stroke="#73ffcf" stroke-width="6"/>
+</svg>
