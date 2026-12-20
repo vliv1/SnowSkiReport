@@ -153,7 +153,7 @@ Auto uses the current modeled rain, showers and snowfall with weather code fallb
 
 ## Phase 7
 
-Auto lighting follows the latest model time in the resort's time zone. Sunrise and sunset use a 35-minute window on each side. Missing solar timestamps fall back to is_day. Cloud cover controls opacity, wind affects drift and WMO codes 45 and 48 trigger fog. Particle density uses three illustrative intensity bands from current precipitation amounts or weather codes. Lights are decorative and do not indicate night skiing availability.
+Auto lighting follows the latest model time in the resort's time zone. Sunrise and sunset use a 35-minute window on each side. Missing solar timestamps fall back to is_day. Cloud cover controls opacity, wind affects drift and WMO codes 45 and 48 trigger fog. Particle density uses three illustrative intensity bands from current precipitation amounts or weather codes.
 
 In any profile, select Night snowstorm to preview or mix lighting and weather individually. Reset to auto restores both. Previews never modify alerts, forecasts or rankings. Reduced motion disables movement.
 
@@ -181,3 +181,9 @@ The public address is https://www.carvebound.com. Existing Render service and Gi
 Verify carvebound.com in Resend and set RESEND_API_KEY in the Render service environment. For local development use a Git-ignored .env and restart Vite. Never prefix the key with VITE_. The sender is Carvebound (help@carvebound.com). Apply server/schema.sql before using recovery on another database.
 
 Open the invitation, choose Organizer sign-in, then Forgot password? Enter the saved email address and the eight-digit code. Codes last 15 minutes with five attempts and a one-minute resend interval. A password reset invalidates the old management key and temporary sessions. It leaves the invitation and guest data intact. The sample email is in docs/Carvebound-email-preview.html.
+
+## Phase 30 · Matte midnight navy and moonlight
+
+The home page, Discover and mountain profiles show the current lunar phase and illuminated percentage. SunCalc computes both locally every five minutes and when the tab becomes visible. The night scene softens the moonlight as cloud cover increases and brightens it as the Moon fills. The Moon’s placement is artistic. It does not predict visibility, moonrise or night skiing availability.
+
+For a clear preview, open a mountain and choose **Lighting → Night** and **Weather effects → Off**. Choose **Reset to auto** to restore local conditions.

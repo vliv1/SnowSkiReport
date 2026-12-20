@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 
 // Seeded ridged noise keeps each illustrated skyline stable across renders.
-function landscape(canvas: HTMLCanvasElement, seed: number) {
+function landscape(canvas: HTMLCanvasElement, seed: number, night: boolean) {
   const c = canvas.getContext('2d')!
   const w = canvas.width, h = canvas.height
   let state = seed + 129
@@ -14,10 +14,12 @@ function landscape(canvas: HTMLCanvasElement, seed: number) {
     c.fillRect(rand() * w, rand() * h * .48, 1.5, 1.5)
   }
   const x0 = w * (.72 + rand() * .08), y0 = h * .265
-  const glow = c.createRadialGradient(x0, y0, 0, x0, y0, h * .45)
-  glow.addColorStop(0, '#ffe8dcaa'); glow.addColorStop(1, '#ff91ce00')
-  c.fillStyle = glow; c.fillRect(0, 0, w, h)
-  c.fillStyle = '#fff4eb'; c.beginPath(); c.arc(x0, y0, h * .082, 0, Math.PI * 2); c.fill()
+  if (!night) {
+    const glow = c.createRadialGradient(x0, y0, 0, x0, y0, h * .45)
+    glow.addColorStop(0, '#ffe8dcaa'); glow.addColorStop(1, '#ff91ce00')
+    c.fillStyle = glow; c.fillRect(0, 0, w, h)
+    c.fillStyle = '#fff4eb'; c.beginPath(); c.arc(x0, y0, h * .082, 0, Math.PI * 2); c.fill()
+  }
   for (let layer = 0; layer < 4; layer++) {
     const heights = new Float32Array(w)
     for (let scale = 256; scale >= 1; scale /= 2) {
@@ -56,16 +58,17 @@ function landscape(canvas: HTMLCanvasElement, seed: number) {
   }
 }
 function tangent(t: number, p: number) { return t < p ? -.55 : .45 }
-const cache = new Map<number, HTMLCanvasElement>()
-export function Range({ seed }: { seed: number }) {
+const cache = new Map<string, HTMLCanvasElement>()
+export function Range({seed,night=false}: {seed:number;night?:boolean}) {
+  const key=seed+":"+night
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
-    if (!cache.has(seed)) {
+    if (!cache.has(key)) {
       const art = document.createElement('canvas')
       art.width = 1600; art.height = 580
-      landscape(art, seed); cache.set(seed, art)
+      landscape(art, seed, night); cache.set(key, art)
     }
-    ref.current!.getContext('2d')!.drawImage(cache.get(seed)!, 0, 0)
-  }, [seed])
+    ref.current!.getContext('2d')!.drawImage(cache.get(key)!, 0, 0)
+  }, [seed,night,key])
   return <canvas aria-hidden ref={ref} width={1600} height={580} style={{ filter: 'hue-rotate(' + seed + 'deg)' }} />
 }

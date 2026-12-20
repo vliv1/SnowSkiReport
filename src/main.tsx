@@ -1,6 +1,6 @@
 import { useState, useMemo, useRef, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Activity, BedDouble, MountainSnow, Radar, Bookmark, Compass, LocateFixed, ArrowUpRight, Search, MapPin, Globe2, Plus, X, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Activity, BedDouble, Snowflake, Thermometer, Wind, Waypoints, Radar, Bookmark, Compass, LocateFixed, ArrowUpRight, Search, MapPin, Globe2, Plus, X, ChevronLeft, ChevronRight } from 'lucide-react'
 import {miles, resorts as featuredResorts, type Resort} from './resorts'
 import {ActiveResorts} from './ActiveResorts'
 import {restoreAdditions, type DirectoryState} from './directory'
@@ -15,8 +15,10 @@ import { pilots } from './trails'
 import { Planner } from './Planner'
 import { Stays } from './Stays'
 import { Pulse, usePulse } from './MountainPulse'
+import {MoonSummary} from './Moon'
 import './style.css'
 import './directory.css'
+import './midnight.css'
 
 const demo = legend.startsWith('Sample')
 const addedKey = 'slopesync.added.v1'
@@ -38,12 +40,13 @@ function Details({ r, close, stars, initial, bookmark }: {
   const [lighting,setLighting]=useState<LightingMode>('Auto')
   const [mode,setMode]=useState("Auto")
   const [panel, setPanel] = useState<'weather'|'radar'|'trails'|'stays'>(initial === undefined ? 'weather' : 'trails')
+  const night=lighting==='Night'||(lighting==='Auto'&&reading?.sky.light==='Night')
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => ref.current?.showModal(), [])
   return <dialog className="profile" ref={ref} onClose={close} aria-label={r.name}>
     <div className="profile-tools">{bookmark}<button className="pin" aria-label="Close" onClick={close}><X /></button></div>
     <section className="hero relative">
-      <Scenery r={r}/><Sky reading={reading} mode={mode} lighting={lighting}/>
+      <Scenery r={r} night={night}/><Sky reading={reading} mode={mode} lighting={lighting}/>
       <div className="relative">
         <Caption reading={reading} mode={mode} lighting={lighting}/>
         <h1 className={r.name.length>24?'long-name':''}>{r.name}</h1><p>{r.region}</p><Stats r={r}/>
@@ -53,6 +56,7 @@ function Details({ r, close, stars, initial, bookmark }: {
     <SnowReport r={r}/>
     <div className="flex justify-between items-center flex-wrap gap-3">
       <Credits r={r}/>
+      <MoonSummary/>
       {reading?.sky.rise&&reading.sky.set&&<small>Sunrise {reading.sky.rise} · Sunset {reading.sky.set} · {reading.sky.clouds}% cloud cover</small>}
     </div>
     <div className="scene-controls">
@@ -67,8 +71,7 @@ function Details({ r, close, stars, initial, bookmark }: {
       <button className="location" onClick={()=>{setLighting('Night');setMode('Snowstorm')}}>Night snowstorm</button>
       <button className="location" onClick={()=>{setLighting('Auto');setMode('Auto')}}>Reset to auto</button>
     </div>
-    {(lighting==='Night'||(lighting==='Auto'&&reading?.sky.light==='Night'))&&
-      <small>Illustrative slope lights · Check resort hours for night skiing.</small>}
+    {night&&<small>Current lunar phase · Moon position and mountain lighting are illustrated.</small>}
     <div className="flex flex-wrap gap-2 my-4">
       <button className="location" aria-pressed={panel==='weather'} onClick={()=>setPanel('weather')}>Weather & map</button>
       {!legend.startsWith('Sample') && <button className="location" aria-pressed={panel==='radar'} onClick={()=>setPanel('radar')}><Radar/>Snow radar</button>}
@@ -85,7 +88,7 @@ function Details({ r, close, stars, initial, bookmark }: {
     </div>
   </dialog>
 }
-function HomeLanding({pool,reading,prefs,point,explore,go,myMountains}:{
+function HomeLanding({pool,reading,prefs,point,explore,go,myMountains,discover}:{
   pool:Resort[]
   reading:(r:Resort)=>(Conditions & Reading)|undefined
   prefs:Preferences
@@ -93,7 +96,9 @@ function HomeLanding({pool,reading,prefs,point,explore,go,myMountains}:{
   explore:(r:Resort)=>void
   go:(p:'planner'|'pulse')=>void
   myMountains:()=>void
+  discover:(term:string)=>void
 }){
+  const [term,setTerm]=useState('')
   const list=pool
   const [index,setIndex]=useState(()=>list.length?Math.floor(Math.random()*list.length):0)
   useEffect(()=>{
@@ -109,25 +114,34 @@ function HomeLanding({pool,reading,prefs,point,explore,go,myMountains}:{
   const trails=operations(report.data).total
   const max=Math.max(1,...(score?.days.map(d=>d.inches)??[1]))
   return <section className="homepage">
+    <div className="home-bar">
+      <form role="search" onSubmit={e=>{e.preventDefault();discover(term.trim())}}>
+        <Search size={19}/><input aria-label="Find a mountain" type="search" maxLength={90} placeholder="Search resorts or regions" value={term} onChange={e=>setTerm(e.target.value)}/>
+        <button type="submit" aria-label="Search mountains"><ArrowUpRight size={18}/></button>
+      </form>
+      <MoonSummary/>
+    </div>
     <section className="hero relative">
-      <Scenery r={featured} key={featured.name}/>
+      <Scenery r={featured} key={featured.name} night={data?.sky.light==='Night'}/>
       <Sky reading={data} mode="Auto"/>
       <div className="relative">
-        <div className="tag">✦ &nbsp; Mountain spotlight</div>
+        <div className="tag spotlight-label">Mountain spotlight</div>
         <p className="flex items-center gap-2"><MapPin size={16}/>{featured.region}{point&&' · '+miles(featured,point)+' mi'}</p>
         <h1 className={featured.name.length>24?'long-name':''}>{featured.name}</h1>
         <SurfaceChip r={featured}/>
+        <div className="flex gap-3 mt-6"><button className="primary" onClick={()=>explore(featured)}>Explore mountain <ArrowUpRight /></button></div>
+      </div>
+      <div className="home-readings relative">
         <div className="home-pulse">
-          <div><b>{score?score.snow+'″':'—'}</b><small>Snow · next {prefs.days} {prefs.days===1?'day':'days'}</small></div>
-          <div><b>{data?Math.round(data.temp)+'°F':'—'}</b><small>Temperature</small></div>
-          <div><b>{data?Math.round(data.wind)+' mph':'—'}</b><small>Wind</small></div>
-          <div><b>{trails?trails.open+' / '+trails.total:'—'}</b><small>Trails open</small></div>
+          <div><Snowflake aria-hidden="true"/><b>{score?score.snow+'″':'—'}</b><small>Snow · next {prefs.days} {prefs.days===1?'day':'days'}</small></div>
+          <div><Thermometer aria-hidden="true"/><b>{data?Math.round(data.temp)+'°F':'—'}</b><small>Temperature</small></div>
+          <div><Wind aria-hidden="true"/><b>{data?Math.round(data.wind)+' mph':'—'}</b><small>Wind</small></div>
+          <div><Waypoints aria-hidden="true"/><b>{trails?trails.open+' / '+trails.total:'—'}</b><small>Trails open</small></div>
         </div>
         {score&&<div className="home-forecast" aria-label="Snow forecast by day">
           {score.days.map(d=><div className="day" key={d.day}>{d.inches}″
             <div style={{height:Math.max(2,d.inches/max*42),opacity:d.inches?1:0.25}}/><small>{d.day}</small></div>)}
         </div>}
-        <div className="flex gap-3 mt-6"><button className="primary" onClick={()=>explore(featured)}>Explore mountain <ArrowUpRight/></button></div>
       </div>
       <BaseDepth r={featured}/>
       {list.length>1&&<div className="slides flex items-center gap-2">
@@ -243,7 +257,7 @@ function Home({directory,setAdditions}:{directory:DirectoryState;setAdditions:(n
   }
   return <>
     <header><div className="wrap flex items-center justify-between gap-4 flex-wrap">
-      <button className="brand flex items-center gap-2" aria-label="Carvebound home" aria-current={page==='home'?'page':undefined} onClick={()=>navigate('home')}><MountainSnow size={34} />Carvebound</button>
+      <button className="brand flex items-center gap-2" aria-label="Carvebound home" aria-current={page==='home'?'page':undefined} onClick={()=>navigate('home')}><img src="/carvebound.svg" width="39" height="36" alt=""/>Carvebound</button>
       <nav className="flex gap-6">{['Discover', 'My Mountains'].map((label, i) =>
         <button key={label} aria-pressed={page==='discover' && mine === !!i} onClick={() => { navigate('discover'); filter(!!i); setMap(false); select(0); search('') }}>
           {i ? <Bookmark /> : <Compass />}{label}{i > 0 && <small>{saved.length}</small>}</button>)}
@@ -257,7 +271,7 @@ function Home({directory,setAdditions}:{directory:DirectoryState;setAdditions:(n
     <main className="wrap">
       <p role="status">{notice}</p>
       {page==='home'?<HomeLanding pool={resorts.filter(r=>!r.id)} reading={reading} prefs={prefs} point={point}
-        explore={r=>show(r)} go={navigate} myMountains={()=>{navigate('discover');filter(true);setMap(false);select(0);search('')}}/>
+        discover={term=>{navigate('discover');findMountain();search(term)}} explore={r=>show(r)} go={navigate} myMountains={()=>{navigate('discover');filter(true);setMap(false);select(0);search('')}}/>
       : page==='pulse'?<Pulse store={pulse} saved={saved} open={show} initial={initialPulse}
         add={name=>{const r=resorts.find(item=>item.name===name); if (r && !saved.includes(name)) toggle(r)}}/> : page==='planner' ? <Planner key={inviteVersion} point={point} nearby={nearby} open={show} saved={saved}/> : <>
       {!demo && <div className="directory-bar">
@@ -281,12 +295,13 @@ function Home({directory,setAdditions}:{directory:DirectoryState;setAdditions:(n
         <div className="tag">✦ &nbsp; {point ? 'Nearest first' : 'Mountain spotlight'}</div>
         <small>{legend} · Photos & illustrations</small></div>
       <section className="hero relative">
-        <Scenery r={featured} key={featured.name}/>
+        <Scenery r={featured} key={featured.name} night={reading(featured)?.sky.light==='Night'}/>
         {!detail&&<Sky reading={reading(featured)} mode="Auto"/>}
         <div className="relative">
           <p className="flex items-center gap-2"><MapPin size={16} />{featured.region}{point && ' · ' + miles(featured, point) + ' mi'}</p>
           <h1 className={featured.name.length>24?'long-name':''}>{featured.name}</h1><Caption reading={reading(featured)} mode="Auto"/>
           <Stats r={featured} />
+          <MoonSummary/>
           <SurfaceChip r={featured}/>
           <div className="flex gap-3 mt-8"><button className="primary" onClick={() => show(featured)}>Explore mountain <ArrowUpRight /></button>{pin(featured)}</div>
         </div>
@@ -307,7 +322,7 @@ function Home({directory,setAdditions}:{directory:DirectoryState;setAdditions:(n
       {!emptyWatchlist&&<div className="flex items-center justify-between mt-9 mb-5 flex-wrap gap-4">
         <h2>{mine ? 'My Mountains' : point ? 'Mountains near you' : 'Explore mountains'}</h2>
         {list.length>0 && <button className="location" aria-pressed={map} onClick={()=>setMap(!map)}><MapPin/>{map?'Hide map':'Explore map'}</button>}
-        {demo && <label className="flex items-center gap-3"><Search size={18} /><input type="search" aria-label="Search resorts or regions" placeholder="Search resorts or regions" value={query} onChange={e => { search(e.target.value); select(0) }} /></label>}</div>}
+        {demo && <label className="flex items-center gap-3"><Search size={18} /><input ref={field} type="search" aria-label="Search resorts or regions" placeholder="Search resorts or regions" value={query} onChange={e => { search(e.target.value); select(0) }} /></label>}</div>}
       {map&&list.length>0&&<DiscoveryMap list={list} open={show}/> }
       {emptyWatchlist?<section className="watchlist-empty">
         <Bookmark aria-hidden="true"/>

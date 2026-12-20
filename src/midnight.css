@@ -1,0 +1,100 @@
+/* Shared Carvebound surfaces */
+header .brand{font-size:24px;letter-spacing:-1.2px;gap:10px}
+header .brand img{width:39px;height:auto}
+header nav button{font-weight:550}
+header nav button[aria-pressed=true]{color:var(--glacier);border-color:var(--glacier)}
+main.wrap{padding-top:24px}
+.profile{background:var(--midnight)}
+.mountain-card,.pulse article,.trip-hub .hub-panel,.directory-bar,.weekend .trip-options,.planner .outlook{background:var(--alpine);border:var(--edge)}
+.primary{background:var(--glacier);min-height:44px}
+.primary:hover{background:#a3e6ff}
+.primary:disabled{opacity:.55}
+:is(button,input,select,textarea,summary,a):focus-visible{outline:2px solid var(--glacier);outline-offset:3px}
+html{scroll-padding-top:128px}
+.home-bar,.home-bar form,.moon-summary{display:flex;align-items:center}
+.home-bar{justify-content:space-between;gap:14px;margin-bottom:20px}
+.home-bar form{width:min(54%,500px);gap:12px;padding:6px 7px 6px 16px;color:#84a7c6;background:#0d1a2c;border:var(--edge);border-radius:15px}
+.home-bar form:focus-within{border-color:var(--glacier)}
+.home-bar input{min-width:0;flex:1;outline:none;color:white;font-size:16px}
+.home-bar input::placeholder{color:#9bb1cb;font-size:14px}
+.home-bar button{background:#19344d;border-radius:10px;color:#a0e7ff;width:37px;height:37px;display:grid;place-items:center}
+.moon-summary{gap:9px;font-size:14px;font-weight:600;color:#e6efff;flex-wrap:wrap}
+.moon-summary svg{width:26px;height:26px;filter:drop-shadow(0 0 7px #90caff44)}
+.moon-summary span{font-size:13px;font-weight:450;color:var(--muted)}
+.moon-summary span::before{content:'·';margin-right:9px}
+.hero .moon-summary{margin-top:18px;width:fit-content;background:#05142adb;border-radius:14px;padding:7px 12px}
+.hero .moon-summary svg{width:19px;height:19px}
+.homepage .hero{padding:clamp(30px,4vw,54px) clamp(30px,4vw,54px) 24px;border-radius:26px}
+.homepage .hero h1{max-width:15ch;font-weight:700;line-height:1;letter-spacing:-.056em;margin:13px 0 18px;text-wrap:balance}
+.spotlight-label{display:flex;align-items:center;gap:10px;margin-bottom:26px;color:#a7e9ff;font-size:11px}
+.spotlight-label::before{content:'';width:28px;height:2px;background:var(--glacier)}
+.home-readings{display:flex;justify-content:space-between;align-items:center;gap:18px;margin:52px -22px 0;padding:14px 24px;min-height:116px;border:1px solid #abcfff38;border-radius:18px;background:#071528cc;backdrop-filter:blur(15px)}
+.home-pulse{flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.home-pulse>div{display:grid;grid-template-columns:auto 1fr;gap:4px 9px;align-items:center}
+.home-pulse svg{width:19px;height:19px;color:var(--glacier)}
+.home-pulse b{font-size:clamp(20px,2.25vw,29px);font-variant-numeric:tabular-nums;white-space:nowrap}
+.home-pulse small{grid-column:1/-1;font-size:12px;color:#c3d4e9}
+.home-forecast{margin:0;gap:7px;padding-left:20px;border-left:1px solid #c4dcff30;min-width:0}
+.home-forecast .day{width:clamp(28px,3vw,42px);font-size:12px}
+.home-forecast .day div{background:linear-gradient(var(--glacier),var(--aurora))}
+.homepage .slides{bottom:184px;right:4%;padding:5px 7px 5px 16px;border-radius:40px;background:#071528af;backdrop-filter:blur(12px)}
+.home-nav{margin-top:20px}
+.home-nav button{padding:22px 20px;min-height:102px;border-radius:18px}
+.home-nav button>svg:first-child{width:44px;height:44px;padding:11px;background:#18344b;border-radius:14px}
+.home-nav button:nth-child(2)>svg:first-child{background:#28264b;color:#c7b5ff}
+.home-nav button:nth-child(3)>svg:first-child{background:#11393d;color:var(--mint)}
+.home-nav button b{letter-spacing:-.025em}
+.mountain-card{transition:transform .22s,border-color .22s}
+@media(hover:hover){.mountain-card:hover{transform:translateY(-3px);border-color:#649abd}}
+@media(prefers-reduced-motion:no-preference){
+  main>section,.profile-body{animation:arrive .28s ease-out}
+  @keyframes arrive{from{opacity:.4;transform:translateY(4px)}}
+}
+
+/* Restrict the silver wash to the moon-facing side of the image. */
+.light-layer.Night{background:linear-gradient(180deg,#030d24f5,#0c20438c 42%,#031026b0)}
+.hero:has(.Night) .landscape,.hero:has(.Night) canvas:not(.atmosphere){filter:grayscale(.9) brightness(.76) contrast(1.22)!important}
+.moonlight{--x:71%;--y:19%;z-index:-1;isolation:isolate}
+.moonlight::before,.moonlight::after,.night-stars{content:"";position:absolute;inset:0}
+.moonlight::before{background:radial-gradient(ellipse 27% 46% at var(--x) var(--y),#9fcaff8a,transparent 80%);opacity:var(--light)}
+.moonlight::after{background:radial-gradient(ellipse 36% 48% at 67% 45%,#b9e1ff88,transparent 85%);opacity:var(--light);mix-blend-mode:overlay}
+.night-stars{height:43%;opacity:var(--clarity);mask-image:linear-gradient(#000,transparent);background-image:radial-gradient(circle at 20% 18%,#fff 0.65px,transparent 1px),radial-gradient(circle at 66% 71%,#aacfff 0.7px,transparent 1.25px),radial-gradient(circle at 39% 58%,#fff 0.5px,transparent 1px);background-size:109px 81px,181px 136px,77px 93px}
+.lunar-disc{position:absolute;top:var(--y);left:var(--x);transform:translate(-50%,-50%);width:clamp(48px,5.5vw,78px);opacity:var(--clarity)}
+.lunar-disc svg{display:block;width:100%;border-radius:50%;box-shadow:0 0 22px rgb(170 215 255 / calc(.56 * var(--light))),0 0 80px 14px rgb(120 173 255 / calc(.41 * var(--light)))}
+.profile .moonlight{--y:21%;--x:72%}
+.hero:has(.Night) .cloud-bank{filter:blur(14px) brightness(.59)}
+.hero:has(.Night) .mist{filter:brightness(.68)}
+@media(max-width:1000px){
+  .home-readings{flex-direction:column;align-items:stretch;gap:16px;margin:40px -10px 0}
+  .home-forecast{border-left:0;border-top:var(--edge);padding:10px 0 0;justify-content:space-evenly}
+  .home-forecast .day{width:min(11%,54px)}
+  .homepage .slides{position:relative;bottom:auto;right:auto;justify-content:center;background:none;padding:0;margin:16px auto 0;width:fit-content}
+  .moonlight{--x:65%;--y:14%}
+}
+@media(max-width:720px){
+  header .brand{font-size:20px;gap:6px}
+  header .brand img{width:30px}
+  header .location{padding:9px;font-size:12px}
+  .home-bar{flex-direction:column;align-items:stretch;margin-bottom:13px}
+  .home-bar form{width:100%}
+  .moon-summary{font-size:13px;gap:6px}
+  .moon-summary span{font-size:12px}
+  .moon-summary svg{width:22px;height:22px}
+  .home-bar .moon-summary{justify-content:center}
+  .homepage .hero{padding:96px 22px 16px}
+  .homepage .hero h1{font-size:clamp(36px,10vw,53px);overflow-wrap:anywhere}
+  .spotlight-label{margin-bottom:16px}
+  .home-readings{padding:16px;margin-top:28px;min-height:0}
+  .home-pulse{grid-template-columns:1fr 1fr;gap:17px 10px}
+  .home-pulse>div{gap:4px 6px}
+  .home-pulse small{font-size:11px}
+  .home-pulse svg{width:16px}
+  .home-forecast{gap:4px}
+  .home-forecast .day,.home-forecast .day small{font-size:10px}
+  .moonlight,.profile .moonlight{--x:18%;--y:54px}
+  .hero:has(.Night){padding-top:105px}
+  .hero:has(.Night):before{background:linear-gradient(0deg,#051125de,#07162c68 73%,transparent)}
+  .moonlight::after{background:radial-gradient(ellipse at 28% 29%,#adccff66,transparent 60%)}
+  .home-nav button{min-height:84px;padding:15px}
+}
+@media(prefers-reduced-motion:reduce){.mountain-card,.home-nav button,button{transition:none;transform:none!important}}

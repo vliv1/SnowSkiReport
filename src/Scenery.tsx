@@ -7,10 +7,10 @@ import {Air} from './Lighting'
 import type {Scene,Light,SkyData} from './weather'
 import {Atmosphere} from './Atmosphere'
 
-export function Scenery({r,card=false}:{r:Resort;card?:boolean}){
+export function Scenery({r,card=false,night=false}:{r:Resort;card?:boolean;night?:boolean}){
   const photo=photos[r.name]
   const [failed,setFailed]=useState('')
-  if(!photo || failed===r.name || location.protocol==='file:')return <Range seed={r.hue}/>
+  if(!photo || failed===r.name || location.protocol==='file:')return <Range seed={r.hue} night={night}/>
   return <img className="landscape" alt="" loading={card?'lazy':'eager'} src={photo.src}
     onError={()=>setFailed(r.name)}/>
 }
