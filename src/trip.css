@@ -15,14 +15,29 @@
 .hub-options button[aria-pressed=true]{color:#adf4ff}
 .hub-options button[aria-pressed=true]::before{content:'✓ ';color:#76ecda}
 .hub-panel fieldset{min-width:0}
-.hub-panel label{display:grid;gap:6px;flex:1 1 175px;padding:0;border:0;background:none;min-width:0;margin:16px 0}
+.hub-panel label{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;flex:1 1 175px;padding:0;border:0;background:none;min-width:0;margin:16px 0}
 .hub-line label{margin:0}
 .hub-panel input,.hub-panel select{color-scheme:dark;width:100%;min-width:0;border:var(--edge);border-radius:12px;min-height:48px;padding:10px 14px;background:#07162b;color:white;font-size:16px}
 .hub-line>input{flex:1 1 180px}
 /* Even multi-field rows: a grid keeps every field the same width, so a field that
    wraps to the next line stays one column wide instead of stretching full-width. */
-.field-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end;margin:14px 0}
-.field-row>label{margin:0}
+.field-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:10px;align-items:end;margin:14px 0}
+.hub-panel .field-row>label{display:grid;justify-content:stretch;margin:0;min-width:0}
+/* Keep native Safari date controls inside their grid track. */
+.hub-panel input[type=date]{
+  display:block;box-sizing:border-box;min-inline-size:0;inline-size:100%;max-inline-size:100%;
+}
+.hub-panel input[type=date]::-webkit-date-and-time-value{text-align:left;min-height:1.5em}
+.watch-fields label{flex-basis:13rem}
+@media(max-width:520px){
+  .field-row,.watch-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+  .planner .trip-stay .hub-line label{flex-basis:100%}
+  .hub-options button,.hub-line>button,.trip-stay button{max-width:100%;overflow-wrap:anywhere;min-height:44px}
+  .hub-dates button{flex:1 1 100%}
+  .trip-organizer>div{min-width:0}
+  .trip-organizer button{flex:none}
+  .trip-hub .join-trip form .primary{flex-grow:1}
+}
 .hub-row{border-top:var(--edge);padding:14px 0}
 .hub-row strong{color:#a4e6ff}
 .hub-row p{margin:4px 0 8px}

@@ -120,7 +120,7 @@ function Watches(props:HubProps){
     <section className="hub-panel">
       <h2>Trip Watch</h2>
       <p>Saved on this device. The selected trip checks the forecast every 15 minutes while this view is open.</p>
-      <form className="hub-line" onSubmit={e=>{
+      <form className="hub-line watch-fields" onSubmit={e=>{
         e.preventDefault()
         select({resort:resorts.find(r=>r.name===mountain)!,date,buffer:30,maxMinutes:300})
       }}>

@@ -15,8 +15,6 @@
 .budget-caption{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:10px;margin:16px 0 12px}
 .trip-costs .budget-caption p{margin:0}
 .budget-caption button{font-size:13px;padding:8px 12px}
-.budget-scroll-wrap{position:relative}
-.budget-scroll-wrap.is-scrollable::after{content:'';position:absolute;top:0;bottom:0;right:0;width:42px;pointer-events:none;border-radius:0 16px 16px 0;background:linear-gradient(to right,transparent,#09172bee)}
 .budget-scroll{overflow-x:auto;border:var(--edge);border-radius:16px;scrollbar-color:#567ea3 #0b182d;background:#09172b}
 .budget-scroll:focus-visible{outline:2px solid #7be0ff}
 .budget-scroll table{table-layout:fixed;--first:155px;--resort:185px;min-width:calc(var(--first) + var(--count) * var(--resort));border-collapse:separate;border-spacing:0;width:100%;text-align:center;font-size:15px;font-variant-numeric:tabular-nums}
@@ -38,7 +36,7 @@
   .budget-mode{width:100%}
   .budget-mode button{padding:8px 4px}
   .trip-costs .budget-settings{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-  .budget-includes{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:14px;margin-top:6px}
+  .budget-includes{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:0;margin-top:6px}
   .budget-settings input[type=number]{padding:8px}
   .budget-scroll table{--first:86px;--resort:106px}
   .budget-scroll :is(th,td){padding:12px 6px}
@@ -49,4 +47,6 @@
   .budget-scroll thead th{font-size:14px}
   .budget-scroll th:first-child{font-size:13px}
   .budget-scroll small{font-size:11px}
+  .budget-includes label{flex:1 1 100%;min-height:44px}
+  .budget-scroll{scroll-padding-inline-start:86px}
 }

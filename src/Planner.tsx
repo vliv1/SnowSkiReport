@@ -1,3 +1,4 @@
+import {ComparisonScroll} from './ComparisonScroll'
 import {useResorts} from './ActiveResorts'
 import {Suspense, useState, type ReactNode} from 'react'
 import type {Watch} from './tripTools'
@@ -122,11 +123,11 @@ export function Planner({point,nearby,open,saved}:Props){
       <div className="flex justify-between items-center"><h3>Compare mountains</h3>
         <button onClick={()=>pick([])}>Clear</button></div>
       {compare.length===1?<p>Choose another mountain below to compare.</p>:
-        <div className="overflow-x-auto"><table><thead><tr><th>Metric</th>{compare.map(({r})=><th key={r.name}>{r.name}</th>)}</tr></thead>
+        <ComparisonScroll label="Mountain comparison"><table><thead><tr><th>Metric</th>{compare.map(({r})=><th key={r.name}>{r.name}</th>)}</tr></thead>
         <tbody>{['Snowfall','Temperature','Wind','Distance','Mountain Match','Distance fit'].map((label,i)=>
           <tr key={label}><th>{label}</th>{compare.map(({r,score,data,distance})=>
             <td key={r.name}>{[score&&score.snow+'″',data&&data.temp+'°F',data&&data.wind+' mph',
-              distance!=null?distance+' mi':null,score?.match,score?.trip][i]??'—'}</td>)}</tr>)}</tbody></table></div>}
+              distance!=null?distance+' mi':null,score?.match,score?.trip][i]??'—'}</td>)}</tr>)}</tbody></table></ComparisonScroll>}
     </section>}
     <div className="flex items-center justify-between gap-3 my-5"><h2>Mountain outlook</h2><small>Compare up to three · {selected.length}/3</small></div>
     {!ranked.length&&<p>{pass||level?'No monitored mountains match these filters. Clear the pass or level filter, or add resorts in Discover.':'Bookmark a resort in Discover or turn off My Mountains only.'}</p>}

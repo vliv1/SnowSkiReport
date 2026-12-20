@@ -372,3 +372,38 @@ header{position:sticky;top:0;z-index:5;backdrop-filter:blur(18px)}
   .planner-views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .planner-views button{min-height:44px}
 }
+
+/* Trip Planner on narrow screens */
+.planner .settings label{display:flex;flex-direction:column;justify-content:flex-end;min-width:0}
+.planner .compare-hint{display:block;margin:0 0 10px;color:var(--glacier)}
+.planner .compare .overflow-x-auto{scroll-padding-inline-start:105px}
+.planner .compare tr>th:first-child{position:sticky;left:0;background:#141c37}
+.planner .compare th{overflow-wrap:anywhere}
+@media(max-width:780px){
+  .planner .settings select,.planner input:not([type=checkbox]),.planner select,.planner textarea{font-size:16px}
+  .planner .settings{grid-template-columns:repeat(auto-fit,minmax(min(100%,132px),1fr))}
+  .planner .settings select,.planner .location,.planner .hub-options button{min-height:44px}
+  .planner .hub-options button,.planner .hub-line>button,.planner .trip-stay button,
+  .planner .trip-inline button,.planner .trip-results button{max-width:100%;overflow-wrap:anywhere}
+  .planner .trip-sort label,.planner .trip-sort select{min-width:0}
+  .planner .trip-row,.planner .trip-lead,.planner .outlook{overflow-wrap:anywhere}
+  .planner .compare{padding:12px}
+  .planner .compare>div:first-child{gap:8px;flex-wrap:wrap}
+  .planner .compare button{min-height:44px}
+}
+@media(max-width:520px){
+  .planner .planner-views button{padding:9px 5px;gap:5px;font-size:13px}
+  .planner .trip-options .settings{padding:12px}
+  .planner .trip-values{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .planner .trip-values small,.planner .trip-values dt{overflow-wrap:anywhere}
+  .planner .trip-values dd{overflow-wrap:anywhere;font-size:clamp(17px,5.2vw,22px)}
+  .planner .trip-actions>*{flex:1 1 100%}
+  .planner .trip-row{grid-template-columns:repeat(4,minmax(0,1fr)) auto}
+  .planner .trip-sort label{width:100%;justify-content:space-between}
+  .planner .trip-sort select{flex:1}
+  .planner .trip-stops{grid-template-columns:repeat(2,minmax(0,1fr));overflow-wrap:anywhere}
+  .planner .trip-origin label{min-width:0}
+  .planner .trip-origin input{width:100%}
+  .planner .outlook{grid-template-columns:minmax(0,1fr)}
+  .planner .outlook .day{font-size:11px}
+}
