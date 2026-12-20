@@ -1,7 +1,7 @@
 import {useState} from 'react'
 import {validOrganizerPassword} from './tripTools'
 
-export type Access={token:string;expires:number}
+export type Access={token:string;expires:number;version?:number}
 
 export function PasswordFields({password,change,confirm,repeat}:{
   password:string;change:(s:string)=>void;confirm:string;repeat:(s:string)=>void
@@ -17,7 +17,7 @@ export function PasswordFields({password,change,confirm,repeat}:{
   </>
 }
 
-export function OrganizerAccess({setup,submit}:{setup:boolean;submit:(password:string)=>Promise<void>}){
+export function OrganizerAccess({setup,submit,forgot}:{setup:boolean;forgot?:()=>void;submit:(password:string)=>Promise<void>}){
   const [open,setOpen]=useState(false)
   const [password,change]=useState('')
   const [confirm,repeat]=useState('')
@@ -39,6 +39,8 @@ export function OrganizerAccess({setup,submit}:{setup:boolean;submit:(password:s
       <label>Organizer password<input autoFocus type="password" autoComplete="current-password" required maxLength={128}
         value={password} onChange={e=>change(e.target.value)}/></label>
     </>}
+    {!setup&&(forgot?<button type="button" className="location" onClick={forgot}>Forgot password?</button>:
+      <p>No recovery email was saved. Use the original organizer browser to add one.</p>)}
     {setup&&confirm&&confirm!==password&&<p role="alert">Passwords must match.</p>}
     {error&&<p role="alert">{error}</p>}
     <div className="hub-line">

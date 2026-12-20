@@ -39,7 +39,7 @@ export function PowderAlerts({inAppOnly,name,saved,save,rule,change,rules,push}:
       <small>Pulse checks while open. A new alert requires a drop below the threshold first.</small>
     </>}
     {inAppOnly ? <div className="push-settings">
-      <p>In-app alerts only</p><small>Keep SlopeSync open for this mountain. Background notifications cover the original featured resorts.</small>
+      <p>In-app alerts only</p><small>Keep Carvebound open for this mountain. Background notifications cover the original featured resorts.</small>
     </div> : <div className="push-settings">
       <p>{count ? count+' mountain'+(count===1?'':'s')+' with alerts' : 'No powder alerts set'}</p>
       {push.supported ? <>

@@ -243,7 +243,7 @@ function Home({directory,setAdditions}:{directory:DirectoryState;setAdditions:(n
   }
   return <>
     <header><div className="wrap flex items-center justify-between gap-4 flex-wrap">
-      <button className="brand flex items-center gap-2" aria-label="SlopeSync home" aria-current={page==='home'?'page':undefined} onClick={()=>navigate('home')}><MountainSnow size={34} />SlopeSync</button>
+      <button className="brand flex items-center gap-2" aria-label="Carvebound home" aria-current={page==='home'?'page':undefined} onClick={()=>navigate('home')}><MountainSnow size={34} />Carvebound</button>
       <nav className="flex gap-6">{['Discover', 'My Mountains'].map((label, i) =>
         <button key={label} aria-pressed={page==='discover' && mine === !!i} onClick={() => { navigate('discover'); filter(!!i); setMap(false); select(0); search('') }}>
           {i ? <Bookmark /> : <Compass />}{label}{i > 0 && <small>{saved.length}</small>}</button>)}

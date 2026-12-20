@@ -5,7 +5,8 @@ import {resorts} from '../src/resorts.ts'
 import {evaluatePowder, thresholds, HOUR} from '../src/storms.ts'
 import {storms} from './storms.mjs'
 
-const site = 'https://slopesync.onrender.com'
+const site = 'https://www.carvebound.com'
+const origins = new Set([site,'https://carvebound.com','https://slopesync.onrender.com'])
 const names = new Set(resorts.map(r => r.name))
 const services = new Set(['fcm.googleapis.com','updates.push.services.mozilla.com','web.push.apple.com'])
 function database() {
@@ -60,7 +61,7 @@ export async function handlePush(req,res) {
     }
     if (!['POST','DELETE'].includes(req.method)) return res.writeHead(405).end()
     const origin = req.headers.origin ?? ''
-    if (origin !== site && !/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)) return res.writeHead(403).end()
+    if (!origins.has(origin) && !/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)) return res.writeHead(403).end()
     if (req.headers['content-type'] !== 'application/json') return res.writeHead(415).end()
     if (rateLimited(req)) return res.writeHead(429).end()
     let subscription, settings

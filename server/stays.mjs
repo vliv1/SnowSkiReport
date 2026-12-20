@@ -73,7 +73,7 @@ async function lookup(input) {
     `[tourism~"^(${tourism})$"];out center tags ${limit};`
   const response = await fetch(overpass, {
     method: 'POST', signal: AbortSignal.timeout(60000),
-    headers: {'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'SlopeSync/0.1 (ski area lodging lookup)'},
+    headers: {'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'Carvebound/0.1 (ski area lodging lookup)'},
     body: new URLSearchParams({data: query}),
   })
   if (!response.ok) throw Error('Lodging HTTP ' + response.status)

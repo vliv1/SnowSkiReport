@@ -16,7 +16,7 @@ async function checkDatabase() {
   console.log('PostgreSQL connection OK.')
   console.table(tables)
   if (tables.some(t => !t.found)) {
-    console.error('Missing SlopeSync tables. Check the target database and run npm run db:setup.')
+    console.error('Missing Carvebound tables. Check the target database and run npm run db:setup.')
     return 2
   }
   if (tables.some(t => !t.readable || (t.name !== 'powder_identity' && !t.insertable) ||

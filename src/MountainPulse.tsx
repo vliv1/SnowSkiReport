@@ -86,7 +86,7 @@ export function Pulse({store,saved,open,add,initial}:{initial:string|null;add:(n
       {!demo && <RadarPanel key={'radar-'+name} r={resort}/>}
       <article className="lg:col-start-1">
         <h3 className="flex gap-2 items-center"><Bell size={20}/>Alerts · {resort.name}</h3>
-        <p>In-app alerts appear when a new reading crosses your threshold while SlopeSync is active.</p>
+        <p>In-app alerts appear when a new reading crosses your threshold while Carvebound is active.</p>
         <div className="grid grid-cols-2 gap-3 my-4">
           <label>Today's snow forecast
             <select value={rule.snow} onChange={e=>change({snow:+e.target.value})}>

@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import {OrganizerAccess,PasswordFields,organizerRequest,type Access} from './TripAccess'
+import {RecoveryEmail,AddRecovery,TripRecovery} from './TripRecovery'
 import {LocalAdmin} from './LocalAdmin'
 import {useEffect,useState} from 'react'
 import {useQuery,useQueryClient} from '@tanstack/react-query'
@@ -8,7 +9,7 @@ import {downloadIcs} from './ics'
 import {useResorts} from './ActiveResorts'
 import {toResort} from './directory'
 import sources from './sources.json'
-import {validOrganizerPassword,combinations,confirmedCount,dateText,today,readLocal,storeLocal,type Poll,type Vote,type HubProps} from './tripTools'
+import {normalizeEmail,validOrganizerPassword,combinations,confirmedCount,dateText,today,readLocal,storeLocal,type Poll,type Vote,type HubProps} from './tripTools'
 import {TripCosts} from './TripCosts'
 import {Stays} from './Stays'
 import {StayFields,readStay,stayDraft,type SaveStay} from './TripLodging'
@@ -37,6 +38,7 @@ function Create({join}:{join:(code:string)=>void}){
   const resorts=useResorts()
   const options=resorts.map(r=>({id:r.id??(sources as Record<string,string[]>)[r.name][0],name:r.name}))
   const [title,setTitle]=useState('Weekend on the slopes')
+  const [email,setEmail]=useState('')
   const [password,change]=useState('')
   const [confirm,repeat]=useState('')
   const [organizer,setOrganizer]=useState('')
@@ -61,7 +63,7 @@ function Create({join}:{join:(code:string)=>void}){
     try{
       const owner=Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('')
       if(!storeLocal('slope.trip.storageCheck',true)) throw Error('Enable browser storage to keep your trip controls.')
-      const poll=await request('',{title,organizer,mountains,days,start,end,owner,lodging,password})
+      const poll=await request('',{title,organizer,mountains,days,start,end,owner,lodging,password,email:normalizeEmail(email)})
       storeLocal(ownerKey(poll.code),owner)
       client.setQueryData(['poll',poll.code],poll)
       join(poll.code)
@@ -75,6 +77,7 @@ function Create({join}:{join:(code:string)=>void}){
     <label>Organizer name<input required maxLength={32} placeholder="First name or nickname" value={organizer} onChange={e=>setOrganizer(e.target.value)}/>
       <small>Everyone with the invite can see this name.</small>
     </label>
+    <RecoveryEmail {...{email,setEmail}} optional/>
     <PasswordFields {...{password,change,confirm,repeat}}/>
     <h3>Mountains · {mountains.length}/10</h3>
     <div className="hub-options">{options.map(({id,name})=>{
@@ -113,6 +116,7 @@ function Create({join}:{join:(code:string)=>void}){
     </section>
     {(() => {
       const missing=!title.trim()?'Add a trip name.':!organizer.trim()?'Add an organizer name so people know who invited them.'
+        :email.trim()&&!normalizeEmail(email)?'Check your recovery email address.'
         :!validOrganizerPassword(password)?'Use at least 4 characters including a letter and a number.'
         :password!==confirm?'Confirm your organizer password. Both entries must match.'
         :!mountains.length?'Pick at least one mountain.':!days.length?'Choose at least one ski day.'
@@ -221,7 +225,7 @@ function Results({poll,watch,saveStay}:Pick<HubProps,'watch'>&{poll:Poll;saveSta
     <h2>{poll.title}</h2>
     <p>The organizer cancelled this trip. Voting and comments are closed. This invite will work again if the organizer reopens the trip.</p>
   </section>
-  const url=location.origin+location.pathname+'#trip='+poll.code
+  const url=(import.meta.env.DEV?location.origin+location.pathname:'https://www.carvebound.com/')+'#trip='+poll.code
   const best=combinations(poll)
   const voters=poll.votes.filter(v=>v.mountains.length).length
   return <>
@@ -265,7 +269,7 @@ function Results({poll,watch,saveStay}:Pick<HubProps,'watch'>&{poll:Poll;saveSta
               {date>=today()&&<div className="hub-line">
                 <button className="location" onClick={()=>watch({resort:toResort(area),date,buffer:30,maxMinutes:300})}>Watch this trip</button>
                 <button className="location" onClick={()=>downloadIcs({title:poll.title+' · '+area.name,date,
-                  location:area.name+', '+area.region,description:'Group trip on SlopeSync · '+url})}><CalendarPlus size={15}/> Add to calendar</button>
+                  location:area.name+', '+area.region,description:'Group trip on Carvebound · '+url})}><CalendarPlus size={15}/> Add to calendar</button>
               </div>}
             </div>)}</div>}
         </section>
@@ -287,8 +291,10 @@ export default function GroupTrips({watch}:HubProps){
   const poll=useQuery({queryKey:['poll',code],enabled:!!code,queryFn:()=>request(code),refetchInterval:10000,retry:false})
   const client=useQueryClient()
   const [session,setSession]=useState<(Access & {code:string})>()
-  const access=session?.code===code?session:undefined
-  const token=access?.token||readLocal<string>(ownerKey(code),'')
+  const [recovering,recover]=useState(false)
+  const [resetNotice,notice]=useState(false)
+  const access=session?.code===code&&session.version===poll.data?.accessVersion?session:undefined
+  const token=access?.token||(poll.data?.accessVersion?'':readLocal<string>(ownerKey(code),''))
   const owns=!!code&&!!token
   useEffect(()=>{
     if(!session)return
@@ -304,6 +310,7 @@ export default function GroupTrips({watch}:HubProps){
     if(location.hash.startsWith('#trip=')) history.replaceState(history.state,'',location.pathname+location.search)
   },[])
   function join(id:string){
+    recover(false);notice(false)
     setSession(undefined)
     setDraft(null)
     setPending('')
@@ -312,7 +319,7 @@ export default function GroupTrips({watch}:HubProps){
     setCode(id)
     window.scrollTo({top:0,behavior:'instant'})
   }
-  async function patchTrip(change:{organizer:string}|{cancelled:boolean}|{lodging:Poll['lodging']}|{password:string}){
+  async function patchTrip(change:{organizer:string}|{cancelled:boolean}|{lodging:Poll['lodging']}|{password:string}|{email:string}){
     const updated=await request(code,{token,...change},'PATCH')
     await client.cancelQueries({queryKey:['poll',code]})
     client.setQueryData(['poll',code],updated)
@@ -370,10 +377,16 @@ export default function GroupTrips({watch}:HubProps){
         </button>}
       </div>}
     </div>
-    {poll.data&&!poll.error&&(!owns&&poll.data.hasPassword||owns&&!poll.data.hasPassword)&&
-      <OrganizerAccess key={code} setup={owns} submit={async password=>{
+    {owns&&poll.data?.hasPassword&&!poll.error&&(poll.data.hasRecovery?<small>Recovery email saved</small>:
+      <AddRecovery save={email=>patchTrip({email})}/>)}
+    {resetNotice&&!owns&&<p role="status">Password changed. Sign in with your new password.</p>}
+    {recovering?<TripRecovery code={code} done={changed=>{
+      recover(false)
+      if(changed){notice(true);void poll.refetch()}
+    }}/>:poll.data&&!poll.error&&(!owns&&poll.data.hasPassword||owns&&!poll.data.hasPassword)&&
+      <OrganizerAccess key={code} setup={owns} forgot={poll.data.hasRecovery?()=>{notice(false);recover(true)}:undefined} submit={async password=>{
         if(owns)await patchTrip({password})
-        else setSession({...await organizerRequest(code,{password}),code})
+        else {setSession({...await organizerRequest(code,{password}),code});notice(false)}
       }}/>}
     {access&&<button className="location" onClick={()=>{
       setSession(undefined);setDraft(null);setPending('')

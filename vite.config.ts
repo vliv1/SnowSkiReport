@@ -8,7 +8,8 @@ export default defineConfig(({mode}) => {
   function install(server: ViteDevServer | PreviewServer) {
     if (mode === 'demo') return
     // Only the Node process receives the database settings.
-    const env = loadEnv(mode, process.cwd(), ['DATABASE_URL', 'AUTO_COLLECT'])
+    const env = loadEnv(mode, process.cwd(), ['DATABASE_URL', 'AUTO_COLLECT', 'RESEND_API_KEY'])
+    if (env.RESEND_API_KEY) process.env.RESEND_API_KEY = env.RESEND_API_KEY
     if (env.DATABASE_URL) process.env.DATABASE_URL = env.DATABASE_URL
     if (env.AUTO_COLLECT) process.env.AUTO_COLLECT = env.AUTO_COLLECT
     if(mode==='development' && 'ws' in server){

@@ -2,7 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "slopesync-prod",
+      "name": "carvebound-prod",
       "runtimeExecutable": "env",
       "runtimeArgs": ["AUTO_COLLECT=false", "PORT=3090", "node", "--env-file-if-exists=.env", "server/index.mjs"],
       "port": 3090

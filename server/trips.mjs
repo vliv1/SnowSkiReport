@@ -1,3 +1,4 @@
+import {emailHash,recover} from './recovery.mjs'
 import {randomBytes,createHash} from 'node:crypto'
 import {neon} from '@neondatabase/serverless'
 import {directorySnapshot} from './directory.mjs'
@@ -84,12 +85,12 @@ export function parseComment(body){
   check(typeof text==='string'&&text.trim()&&text.length<=500&&!/[\x00-\x09\x0b-\x1f]/.test(text))
   return {name,text:text.trim(),at:new Date().toISOString()}
 }
-export function publicTrip({code,title,organizer_password_hash,organizer_name=null,lodging=null,mountains,days,ballots,start_date,end_date,cancelled=false,comments=[]}) {
-  return {code,title,hasPassword:!!organizer_password_hash,organizer:organizer_name,lodging,mountains,days,cancelled,start:start_date??days[0],end:end_date??days.at(-1),comments,votes:Object.values(ballots)}
+export function publicTrip({code,title,organizer_password_hash,recovery_email_hash,access_version=0,organizer_name=null,lodging=null,mountains,days,ballots,start_date,end_date,cancelled=false,comments=[]}) {
+  return {code,title,accessVersion:access_version,hasRecovery:!!recovery_email_hash,hasPassword:!!organizer_password_hash,organizer:organizer_name,lodging,mountains,days,cancelled,start:start_date??days[0],end:end_date??days.at(-1),comments,votes:Object.values(ballots)}
 }
 export async function handleTrips(req,res) {
   const reply=(status,data)=>res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(data))
-  const match=req.url.match(/^\/api\/trips(?:\/([A-F0-9]{12})(\/organizer)?)?$/)
+  const match=req.url.match(/^\/api\/trips(?:\/([A-F0-9]{12})(\/organizer|\/recovery)?)?$/)
   if(!match) return reply(404,null)
   const code=match[1], method=req.method
   if(match[2]&&method!=='POST')return reply(405,null)
@@ -119,31 +120,41 @@ export async function handleTrips(req,res) {
       const owner=typeof body.owner==='string'&&/^[a-f0-9]{64}$/.test(body.owner)
         ? createHash('sha256').update(body.owner).digest('hex') : null
       check(owner&&validOrganizerPassword(body.password))
+      const recoveryEmail=body.email?emailHash(id,body.email):null
       const passwordHash=await hashPassword(body.password)
       const [,rows]=await sql.transaction([
         sql`DELETE FROM trip_polls WHERE expires_at<=now()`,
-        sql`INSERT INTO trip_polls(code,title,mountains,days,start_date,end_date,expires_at,owner,organizer_name,lodging,organizer_password_hash)
+        sql`INSERT INTO trip_polls(code,title,mountains,days,start_date,end_date,expires_at,owner,organizer_name,lodging,organizer_password_hash,recovery_email_hash)
            VALUES(${id},${trip.title},${JSON.stringify(trip.mountains)}::jsonb,${JSON.stringify(trip.days)}::jsonb,${trip.start},${trip.end},${trip.expires},${owner},${trip.organizer},
-             ${trip.lodging?JSON.stringify(trip.lodging):null}::jsonb,${passwordHash}) RETURNING *`
+             ${trip.lodging?JSON.stringify(trip.lodging):null}::jsonb,${passwordHash},${recoveryEmail}) RETURNING *`
       ])
       return reply(201,publicTrip(rows[0]))
     }
     const [poll]=await sql`SELECT * FROM trip_polls WHERE code=${code} AND expires_at>now()`
     if(!poll) return reply(404,null)
+    const scope=code+':'+poll.access_version
+    if(match[2]==='/recovery')return await recover(sql,poll,body,reply)
     if(match[2]){
       if(body?.logout===true){
-        revoke(body.token,code)
+        revoke(body.token,scope)
         return reply(200,{})
       }
       if(!allowLogin(code))return reply(429,null)
       if(!await verifyPassword(body?.password,poll.organizer_password_hash))return reply(403,null)
-      return reply(200,grant(code,60))
+      return reply(200,{...grant(scope,60),version:poll.access_version})
     }
     if(method==='GET') return reply(200,publicTrip(poll))
     if(method==='DELETE'||method==='PATCH'){
       check(typeof body?.token==='string' && /^[a-f0-9]{64}$/.test(body.token))
-      if(!poll.owner || (!authorized(body.token,code)&&createHash('sha256').update(body.token).digest('hex')!==poll.owner)) return reply(403,null)
+      if(!poll.owner || (!authorized(body.token,scope)&&createHash('sha256').update(body.token).digest('hex')!==poll.owner)) return reply(403,null)
       if(method==='PATCH'){
+        if(body.email!==undefined){
+          const digest=emailHash(code,body.email)
+          const [updated]=await sql`UPDATE trip_polls SET recovery_email_hash=${digest}
+            WHERE code=${code} AND owner=${poll.owner} AND expires_at>now()
+            AND (recovery_email_hash IS NULL OR recovery_email_hash=${digest}) RETURNING *`
+          return updated?reply(200,publicTrip(updated)):reply(409,null)
+        }
         if(body.password!==undefined){
           check(validOrganizerPassword(body.password)&&!poll.organizer_password_hash)
           const hash=await hashPassword(body.password)

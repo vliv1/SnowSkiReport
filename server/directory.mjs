@@ -14,7 +14,7 @@ export function directorySnapshot() {
     const rows = areas.map(({aliases,...area})=>({
       ...area, priority:area.priority ?? null, sort_name:normalize(area.name),
       search_text:normalize([area.name,area.region,aliases,area.country,area.country==='US'?'USA':''].join(' ')),
-      source:area.priority==null ? 'openskidata' : 'slopesync', source_date:asOf,
+      source:area.priority==null ? 'openskidata' : 'carvebound', source_date:asOf,
     }))
     return {rows,asOf}
   })

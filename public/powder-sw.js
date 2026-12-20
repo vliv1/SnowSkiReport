@@ -1,7 +1,7 @@
 // Notification delivery only. Never intercept requests or cache private data.
 self.addEventListener('push', event => {
   const message = event.data?.json()
-  event.waitUntil(self.registration.showNotification(message?.title || 'SlopeSync powder alert', {
+  event.waitUntil(self.registration.showNotification(message?.title || 'Carvebound powder alert', {
     body: message?.body || 'Check Mountain Pulse for recent snowfall.',
     data: {resort: message?.resort || ''},
   }))

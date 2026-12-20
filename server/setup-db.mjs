@@ -20,7 +20,7 @@ if (!process.env.DATABASE_URL) {
       sql`INSERT INTO powder_identity (public_key, private_key)
           VALUES (${keys.publicKey}, ${keys.privateKey}) ON CONFLICT (singleton) DO NOTHING`,
     ])
-    console.log('SlopeSync tables ready. Imported',directory.rows.length,'directory entries for',directory.asOf)
+    console.log('Carvebound tables ready. Imported',directory.rows.length,'directory entries for',directory.asOf)
   } catch {
     console.error('Schema setup failed. Check connectivity and CREATE permission in Neon.')
     process.exitCode = 1

@@ -91,3 +91,9 @@ ALTER TABLE trip_polls ADD COLUMN IF NOT EXISTS cancelled boolean NOT NULL DEFAU
 ALTER TABLE trip_polls ADD COLUMN IF NOT EXISTS organizer_name text;
 ALTER TABLE trip_polls ADD COLUMN IF NOT EXISTS lodging jsonb;
 ALTER TABLE trip_polls ADD COLUMN IF NOT EXISTS organizer_password_hash text;
+
+ALTER TABLE trip_polls ADD COLUMN IF NOT EXISTS recovery_email_hash text;
+ALTER TABLE trip_polls ADD COLUMN IF NOT EXISTS reset_hash text;
+ALTER TABLE trip_polls ADD COLUMN IF NOT EXISTS reset_sent_at timestamptz;
+ALTER TABLE trip_polls ADD COLUMN IF NOT EXISTS reset_attempts integer NOT NULL DEFAULT 0;
+ALTER TABLE trip_polls ADD COLUMN IF NOT EXISTS access_version integer NOT NULL DEFAULT 0;

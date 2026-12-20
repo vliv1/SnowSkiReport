@@ -14,9 +14,9 @@ const plusDay = (date: string) =>
 
 export function buildIcs(ev: CalEvent): string {
   const day = ev.date.replace(/-/g, '')
-  const uid = stamp(new Date()) + '-' + Math.random().toString(16).slice(2) + '@slopesync'
+  const uid = stamp(new Date()) + '-' + Math.random().toString(16).slice(2) + '@carvebound.com'
   return [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SlopeSync//Trip//EN', 'CALSCALE:GREGORIAN',
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Carvebound//Trip//EN', 'CALSCALE:GREGORIAN',
     'BEGIN:VEVENT', 'UID:' + uid, 'DTSTAMP:' + stamp(new Date()),
     'DTSTART;VALUE=DATE:' + day, 'DTEND;VALUE=DATE:' + plusDay(ev.date),
     'SUMMARY:' + esc(ev.title),

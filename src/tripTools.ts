@@ -10,7 +10,7 @@ export type HubProps={
 }
 export type Vote={name:string;mountains:string[];days:string[];rsvp?:'yes'|'maybe'|'no'}
 export type Lodging={totalCents:number;people?:number;mountainId:string|null;url?:string}
-export type Poll={hasPassword:boolean;lodging:Lodging|null;organizer:string|null;cancelled:boolean;start:string;end:string;comments:{name:string;text:string;at:string}[];code:string;title:string;mountains:Area[];days:string[];votes:Vote[]}
+export type Poll={accessVersion:number;hasRecovery:boolean;hasPassword:boolean;lodging:Lodging|null;organizer:string|null;cancelled:boolean;start:string;end:string;comments:{name:string;text:string;at:string}[];code:string;title:string;mountains:Area[];days:string[];votes:Vote[]}
 
 export function confirmedCount(votes:Vote[]){
   return votes.filter(v=>v.rsvp==='yes').length
@@ -65,4 +65,10 @@ export function daytime(hourly:import('./forecastTools').Hourly,date:string){
 
 export function validOrganizerPassword(value:unknown):value is string{
   return typeof value==='string'&&value.length<=128&&Array.from(value.trim()).length>=4&&/\p{L}/u.test(value)&&/\p{Nd}/u.test(value)
+}
+
+export function normalizeEmail(value:unknown){
+  if(typeof value!=='string')return ''
+  const email=value.trim().toLowerCase()
+  return email.length<=254&&/^[a-z0-9_+.'%-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(email)?email:''
 }
