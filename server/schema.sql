@@ -90,3 +90,4 @@ ALTER TABLE trip_polls ADD COLUMN IF NOT EXISTS owner text;
 ALTER TABLE trip_polls ADD COLUMN IF NOT EXISTS cancelled boolean NOT NULL DEFAULT false;
 ALTER TABLE trip_polls ADD COLUMN IF NOT EXISTS organizer_name text;
 ALTER TABLE trip_polls ADD COLUMN IF NOT EXISTS lodging jsonb;
+ALTER TABLE trip_polls ADD COLUMN IF NOT EXISTS organizer_password_hash text;

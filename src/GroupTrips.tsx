@@ -1,3 +1,6 @@
+/// <reference types="vite/client" />
+import {OrganizerAccess,PasswordFields,organizerRequest,type Access} from './TripAccess'
+import {LocalAdmin} from './LocalAdmin'
 import {useEffect,useState} from 'react'
 import {useQuery,useQueryClient} from '@tanstack/react-query'
 import {CalendarPlus,Copy,Pencil,Trash2,UserRound,Users} from 'lucide-react'
@@ -5,7 +8,7 @@ import {downloadIcs} from './ics'
 import {useResorts} from './ActiveResorts'
 import {toResort} from './directory'
 import sources from './sources.json'
-import {combinations,confirmedCount,dateText,today,readLocal,storeLocal,type Poll,type Vote,type HubProps} from './tripTools'
+import {validOrganizerPassword,combinations,confirmedCount,dateText,today,readLocal,storeLocal,type Poll,type Vote,type HubProps} from './tripTools'
 import {TripCosts} from './TripCosts'
 import {Stays} from './Stays'
 import {StayFields,readStay,stayDraft,type SaveStay} from './TripLodging'
@@ -34,6 +37,8 @@ function Create({join}:{join:(code:string)=>void}){
   const resorts=useResorts()
   const options=resorts.map(r=>({id:r.id??(sources as Record<string,string[]>)[r.name][0],name:r.name}))
   const [title,setTitle]=useState('Weekend on the slopes')
+  const [password,change]=useState('')
+  const [confirm,repeat]=useState('')
   const [organizer,setOrganizer]=useState('')
   const [mountains,setMountains]=useState<string[]>([])
   const [found,setFound]=useState(false)
@@ -56,7 +61,7 @@ function Create({join}:{join:(code:string)=>void}){
     try{
       const owner=Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('')
       if(!storeLocal('slope.trip.storageCheck',true)) throw Error('Enable browser storage to keep your trip controls.')
-      const poll=await request('',{title,organizer,mountains,days,start,end,owner,lodging})
+      const poll=await request('',{title,organizer,mountains,days,start,end,owner,lodging,password})
       storeLocal(ownerKey(poll.code),owner)
       client.setQueryData(['poll',poll.code],poll)
       join(poll.code)
@@ -65,11 +70,12 @@ function Create({join}:{join:(code:string)=>void}){
   }
   return <section className="hub-panel">
     <h2>Plan a group trip</h2>
-    <p>Pick a few options, then invite friends to vote. Use this same browser to cancel, reopen or delete your trip. Clearing site data removes those controls.</p>
+    <p>Pick a few options, then invite friends to vote. This browser keeps organizer controls. Use your private password to sign in on another device.</p>
     <label>Trip name<input maxLength={72} placeholder="Weekend on the slopes" value={title} onChange={e=>setTitle(e.target.value)}/></label>
     <label>Organizer name<input required maxLength={32} placeholder="First name or nickname" value={organizer} onChange={e=>setOrganizer(e.target.value)}/>
       <small>Everyone with the invite can see this name.</small>
     </label>
+    <PasswordFields {...{password,change,confirm,repeat}}/>
     <h3>Mountains · {mountains.length}/10</h3>
     <div className="hub-options">{options.map(({id,name})=>{
       const chosen=mountains.includes(id)
@@ -107,6 +113,8 @@ function Create({join}:{join:(code:string)=>void}){
     </section>
     {(() => {
       const missing=!title.trim()?'Add a trip name.':!organizer.trim()?'Add an organizer name so people know who invited them.'
+        :!validOrganizerPassword(password)?'Use at least 4 characters including a letter and a number.'
+        :password!==confirm?'Confirm your organizer password. Both entries must match.'
         :!mountains.length?'Pick at least one mountain.':!days.length?'Choose at least one ski day.'
         :found&&!lodging?'Add the rental cost, or switch to “Not yet”.':''
       return <>
@@ -229,7 +237,7 @@ function Results({poll,watch,saveStay}:Pick<HubProps,'watch'>&{poll:Poll;saveSta
         }}><Copy/> Copy link</button>
       </div>
       <p role="status">{message}</p>
-      <p>Share the link or code with your group. Access expires after the last trip date.</p>
+      <p>Share only the link or code. Anyone with it can see trip details. Keep your organizer password private.</p>
     </section>
     <div className="hub-grid">
       <div className="trip-stack">
@@ -278,7 +286,15 @@ export default function GroupTrips({watch}:HubProps){
   const recent=readLocal<string[]>(recentKey,[])
   const poll=useQuery({queryKey:['poll',code],enabled:!!code,queryFn:()=>request(code),refetchInterval:10000,retry:false})
   const client=useQueryClient()
-  const owns=!!code&&!!readLocal<string>(ownerKey(code),'')
+  const [session,setSession]=useState<(Access & {code:string})>()
+  const access=session?.code===code?session:undefined
+  const token=access?.token||readLocal<string>(ownerKey(code),'')
+  const owns=!!code&&!!token
+  useEffect(()=>{
+    if(!session)return
+    const timer=setTimeout(()=>{setSession(undefined);setDraft(null);setPending('')},Math.max(0,session.expires-Date.now()))
+    return ()=>clearTimeout(timer)
+  },[session])
   const [managing,setManaging]=useState(false)
   const [manageError,setManageError]=useState('')
   const [draft,setDraft]=useState<string|null>(null)
@@ -288,6 +304,7 @@ export default function GroupTrips({watch}:HubProps){
     if(location.hash.startsWith('#trip=')) history.replaceState(history.state,'',location.pathname+location.search)
   },[])
   function join(id:string){
+    setSession(undefined)
     setDraft(null)
     setPending('')
     history.replaceState(history.state,'',location.pathname+location.search+(id?'#trip='+id:''))
@@ -295,8 +312,8 @@ export default function GroupTrips({watch}:HubProps){
     setCode(id)
     window.scrollTo({top:0,behavior:'instant'})
   }
-  async function patchTrip(change:{organizer:string}|{cancelled:boolean}|{lodging:Poll['lodging']}){
-    const updated=await request(code,{token:readLocal<string>(ownerKey(code),''),...change},'PATCH')
+  async function patchTrip(change:{organizer:string}|{cancelled:boolean}|{lodging:Poll['lodging']}|{password:string}){
+    const updated=await request(code,{token,...change},'PATCH')
     await client.cancelQueries({queryKey:['poll',code]})
     client.setQueryData(['poll',code],updated)
   }
@@ -319,7 +336,7 @@ export default function GroupTrips({watch}:HubProps){
     setManaging(true)
     setManageError('')
     try{
-      await request(code,{token:readLocal<string>(ownerKey(code),'')},'DELETE')
+      await request(code,{token},'DELETE')
       storeLocal(ownerKey(code),null)
       storeLocal(recentKey,readLocal<string[]>(recentKey,[]).filter(c=>c!==code))
       client.removeQueries({queryKey:['poll',code]})
@@ -353,6 +370,15 @@ export default function GroupTrips({watch}:HubProps){
         </button>}
       </div>}
     </div>
+    {poll.data&&!poll.error&&(!owns&&poll.data.hasPassword||owns&&!poll.data.hasPassword)&&
+      <OrganizerAccess key={code} setup={owns} submit={async password=>{
+        if(owns)await patchTrip({password})
+        else setSession({...await organizerRequest(code,{password}),code})
+      }}/>}
+    {access&&<button className="location" onClick={()=>{
+      setSession(undefined);setDraft(null);setPending('')
+      void organizerRequest(code,{logout:true,token}).catch(()=>setManageError('Signed out locally. The server session will expire automatically.'))
+    }}>Sign out as organizer</button>}
     {owns&&poll.data&&!poll.error&&pending&&<div className="hub-panel trip-confirm" role="alertdialog" aria-label="Confirm change">
       <p>{pending==='delete'?'Permanently delete this trip, votes and comments for everyone? This can’t be undone.'
         :pending==='cancel'?'Cancel this trip for everyone? Votes and comments are kept so you can reopen it later.'
@@ -380,6 +406,7 @@ export default function GroupTrips({watch}:HubProps){
     {poll.data&&!(poll.error instanceof PollError&&poll.error.status===404)&&<Results key={code} poll={poll.data} watch={watch} saveStay={owns?lodging=>patchTrip({lodging}):undefined}/>}
   </>
   return <>
+    {import.meta.env.DEV&&['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&<LocalAdmin/>}
     <div className="hub-grid group-entry">
       <Create join={join}/>
       <section className="hub-panel join-trip">

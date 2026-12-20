@@ -66,3 +66,4 @@
   .join-trip form label{margin:0;flex:1 1 172px}
   .join-trip form .primary{padding:10px 12px;min-height:48px}
 }
+.admin-local summary{cursor:pointer;color:#a4e6ff;font-weight:600}

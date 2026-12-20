@@ -10,7 +10,7 @@ export type HubProps={
 }
 export type Vote={name:string;mountains:string[];days:string[];rsvp?:'yes'|'maybe'|'no'}
 export type Lodging={totalCents:number;people?:number;mountainId:string|null;url?:string}
-export type Poll={lodging:Lodging|null;organizer:string|null;cancelled:boolean;start:string;end:string;comments:{name:string;text:string;at:string}[];code:string;title:string;mountains:Area[];days:string[];votes:Vote[]}
+export type Poll={hasPassword:boolean;lodging:Lodging|null;organizer:string|null;cancelled:boolean;start:string;end:string;comments:{name:string;text:string;at:string}[];code:string;title:string;mountains:Area[];days:string[];votes:Vote[]}
 
 export function confirmedCount(votes:Vote[]){
   return votes.filter(v=>v.rsvp==='yes').length
@@ -61,4 +61,8 @@ export function daytime(hourly:import('./forecastTools').Hourly,date:string){
     wind:Math.round(Math.max(...hours.map(h=>h.wind))),
     snow:(hours.reduce((total,h)=>total+h.snow,0)/2.54).toFixed(1)
   }
+}
+
+export function validOrganizerPassword(value:unknown):value is string{
+  return typeof value==='string'&&value.length<=128&&Array.from(value.trim()).length>=4&&/\p{L}/u.test(value)&&/\p{Nd}/u.test(value)
 }

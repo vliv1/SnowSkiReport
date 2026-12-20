@@ -1,3 +1,4 @@
+import {localAdmin} from './server/localAdmin.mjs'
 import {defineConfig, loadEnv, type PreviewServer, type ViteDevServer} from 'vite'
 import react from '@vitejs/plugin-react'
 import {reports} from './server/reports.mjs'
@@ -10,6 +11,10 @@ export default defineConfig(({mode}) => {
     const env = loadEnv(mode, process.cwd(), ['DATABASE_URL', 'AUTO_COLLECT'])
     if (env.DATABASE_URL) process.env.DATABASE_URL = env.DATABASE_URL
     if (env.AUTO_COLLECT) process.env.AUTO_COLLECT = env.AUTO_COLLECT
+    if(mode==='development' && 'ws' in server){
+      const {LOCAL_ADMIN_HASH}=loadEnv(mode,process.cwd(),'LOCAL_ADMIN_HASH')
+      server.middlewares.use(localAdmin(LOCAL_ADMIN_HASH))
+    }
     server.middlewares.use(reports)
     startCollector(server.httpServer)
   }
