@@ -1,4 +1,16 @@
 /* Shared Carvebound surfaces */
+header{
+  --shade:linear-gradient(90deg,#060d19aa,transparent 25%,#060d19bb 40% 60%,transparent 75%,#060d19aa);
+  background:var(--shade),url("./ridgeline.svg?inline") center / 100% 100% no-repeat,
+    radial-gradient(ellipse at bottom,#273557,var(--midnight) 90%);
+}
+@media(max-width:990px){
+  header{
+    --shade:linear-gradient(#060d1926,#060d1999 65%);
+    background-size:100% 100%,max(940px,135%) 100%,100% 100%;
+    background-position:center,93% bottom,center;
+  }
+}
 header .brand{font-size:24px;letter-spacing:-1.2px;gap:10px}
 header .brand img{width:39px;height:auto}
 header nav button{font-weight:550}
